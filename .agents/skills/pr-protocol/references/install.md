@@ -12,11 +12,11 @@ Skills and scripts are the same in every repo. Repo facts go in `.aos-pr-skills.
 
 ## Install the skills
 
-The upstream repo is `airstack/pr-skills`. Each release is a `v*` tag, and tags never move.
+The upstream repo is `harlantwood/pr-skills`. Each release is a `v*` tag, and tags never move.
 
 1. From the target repo's root, run the update tool from a clone of the tag:
    ```sh
-   git clone -q --depth 1 --branch <tag> https://github.com/airstack/pr-skills.git /tmp/pr-skills
+   git clone -q --depth 1 --branch <tag> https://github.com/harlantwood/pr-skills.git /tmp/pr-skills
    uv run --script /tmp/pr-skills/.agents/skills/pr-protocol/scripts/aos-skills-update.py --tag <tag>
    ```
    It copies every file under `.agents/skills/` at the tag and writes `.aos-pr-skills.lock`. Other repos'
@@ -66,7 +66,7 @@ check and label names must have none.
 
 | key | what the scripts do with it |
 | :--- | :--- |
-| `AOS_SKILLS_UPSTREAM` | optional: `aos-skills-update.py` source, `owner/repo` on GitHub or a git URL or path; default `airstack/pr-skills` |
+| `AOS_SKILLS_UPSTREAM` | optional: `aos-skills-update.py` source, `owner/repo` on GitHub or a git URL or path; default `harlantwood/pr-skills` |
 | `AOS_SKILLS_LOCK` | optional: the lock file, relative to the repo root; default `.aos-pr-skills.lock` |
 | `AOS_SKILLS_LOCAL_EDITS` | optional: `yes` (default) or `no`; `no` makes `aos-skills-update.py --check` exit 1 on an edit or an added file with no patch line, and refuses an ignored env file or lock |
 | `AOS_DIR` | optional: the machine-local fleet dir (workspaces, board, seats, reports, upstream cache), relative to the primary checkout or absolute; default `.aos` |
