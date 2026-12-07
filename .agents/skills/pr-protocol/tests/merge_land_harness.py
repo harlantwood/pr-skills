@@ -23,6 +23,12 @@ state = json.load(open(state_path))
 with open(os.environ["FAKE_LOG"], "a") as log:
     log.write("gh " + " ".join(args) + "\n")
 def save(): json.dump(state, open(state_path, "w"))
+if args[:2] == ["repo", "view"] and "defaultBranchRef" in args:
+    # The repo's default branch, read before the closing-link check (#2).
+    d = state.get("default_branch", "main")
+    if d == "error":
+        sys.stderr.write("fake gh: HTTP 502\n"); sys.exit(1)
+    sys.stdout.write(d); sys.exit(0)
 if args[:2] == ["repo", "view"]:
     sys.stdout.write("acme/widgets"); sys.exit(0)
 if args[:2] == ["pr", "view"] and "labels" in args:
@@ -299,7 +305,7 @@ def land(tmp_path):
             failed_steps=None, red_run="123", base=None, pr_base="main",
             unfinished=None, log_failed="", t3=None, as_is=False, mergeable=None,
             files=None, main_delta=None, board=(0, "MERGE-TURN|free"), board_late=None, arrived=None, red=None,
-            body="Closes #41", links=None, links_after_resave=None):
+            body="Closes #41", links=None, links_after_resave=None, default_branch="main", aos_base=None):
         # The suites written before the as-is default drive the bring-forward
         # path, so the flag is on unless a test asks for the default (as_is).
         state = {
@@ -327,6 +333,7 @@ def land(tmp_path):
             "body": body,
             "links": links if links is not None else [[41]],
             "links_after_resave": links_after_resave,
+            "default_branch": default_branch,
         }
         state_path = tmp_path / "gh-state.json"
         state_path.write_text(json.dumps(state))
@@ -380,6 +387,14 @@ def land(tmp_path):
             env["PR_MERGE_HANDOFF"] = str(handoff)
         else:
             env.pop("PR_MERGE_HANDOFF", None)
+        # aos_base: the fleet base (AOS_BASE_BRANCH), which may differ from the default branch (#2). The
+        # script reads it from the config file, so the fixture is copied with that one line changed.
+        if aos_base is not None:
+            fixture = Path(env["AOS_PR_SKILLS_ENV"]).read_text()
+            assert 'AOS_BASE_BRANCH="main"' in fixture, "the fixture's fleet base line moved"
+            cfg = tmp_path / "aos-pr-skills.env"
+            cfg.write_text(fixture.replace('AOS_BASE_BRANCH="main"', f'AOS_BASE_BRANCH="{aos_base}"'))
+            env["AOS_PR_SKILLS_ENV"] = str(cfg)
         if base is not None:
             env["BASE"] = base
         else:
