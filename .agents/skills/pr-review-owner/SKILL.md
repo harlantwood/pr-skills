@@ -74,7 +74,9 @@ Per round:
      the head every reader reached.
    - Other fresh reads need a trigger named in the dispatch: a verdict that may have turned on the reviewer's own
      ruling, or the same class back through a new door in two rounds.
-4. YOU post the verdict (`action=verdict`, `head=`) and findings (`action=finding`, `head=`).
+4. YOU post the verdict (`action=verdict`, `head=`) and findings (`action=finding`, `head=`). The verdict carries
+   each reader's safety fact with its evidence level (`../pr-protocol/references/rigor.md`, "Evidence"). An LGTM
+   whose safety fact is only `said` needs one sentence on why that is enough.
 5. **End the turn there.** Send one line to your dispatcher (PR, verdict, head, round n of m) and stop. Your
    dispatcher resumes you when the fix lands; nothing else wakes you. Exception:
    when the dispatch says the reviewer fixes in-round and no implementer is on the PR, resume the reviewer on the fix
