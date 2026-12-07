@@ -23,6 +23,8 @@ the target repo, and the `AGENTS.md` the skills cite is the target repo's own.
 - **Every behavior change gets a test** that fails without the change. Script tests drive the real script with
   fakes for `gh` and its helpers (for example `tests/merge_land_harness.py`). Extend those fakes; do not mock
   inside the script.
+- **Rigor.** `.agents/skills/pr-protocol/references/rigor.md` applies to work in this repo too: evidence levels,
+  root causes, tests that fail when behavior breaks, idempotent scripts, and lessons encoded as checks, not text.
 - **Scripts decide by exit code, never by matching text:** 0 goes on, 1 is STOP or a refusal, 2 is INSTRUMENT
   (a broken read). Keep that contract when you add a branch.
 - **Paths in a skill's docs resolve from that skill's directory.** `tests/test_skill_paths.py` checks this.

@@ -2,7 +2,7 @@
 
 Contents: Tools · Install the skills · Update the skills · Make local edits · Write .aos-pr-skills.env · Give the repo its own scripts ·
 Set up CI and labels · Set up the project board (optional) · Set up T3 watching · Set up T3 worktrees (optional) ·
-Set up the seat hook (optional) · Write the policy docs · Write the docs the skills cite · Point AGENTS.md at them.
+Set up the seat hook (optional) · Set up the temp-root guard · Write the policy docs · Write the docs the skills cite · Point AGENTS.md at them.
 
 Skills and scripts are the same in every repo. Repo facts go in `.aos-pr-skills.env` (scripts) and the dev docs (agents).
 
@@ -12,11 +12,11 @@ Skills and scripts are the same in every repo. Repo facts go in `.aos-pr-skills.
 
 ## Install the skills
 
-The upstream repo is `airstack/pr-skills`. Each release is a `v*` tag, and tags never move.
+The upstream repo is `harlantwood/pr-skills`. Each release is a `v*` tag, and tags never move.
 
 1. From the target repo's root, run the update tool from a clone of the tag:
    ```sh
-   git clone -q --depth 1 --branch <tag> https://github.com/airstack/pr-skills.git /tmp/pr-skills
+   git clone -q --depth 1 --branch <tag> https://github.com/harlantwood/pr-skills.git /tmp/pr-skills
    uv run --script /tmp/pr-skills/.agents/skills/pr-protocol/scripts/aos-skills-update.py --tag <tag>
    ```
    It copies every file under `.agents/skills/` at the tag and writes `.aos-pr-skills.lock`. Other repos'
@@ -31,8 +31,8 @@ The upstream repo is `airstack/pr-skills`. Each release is a `v*` tag, and tags 
 4. Add `__pycache__/` and `.pytest_cache/` to `.gitignore`.
 5. Commit `.aos-pr-skills.env` and `.aos-pr-skills.lock`. Ignoring them works on one machine only: scripts read the
    primary checkout's copy from a worktree, but CI and other clones have none.
-6. Fleet hooks are optional and go in `.claude/settings.json`, never in skill frontmatter. The one hook: "Set up the
-   seat hook (optional)".
+6. Fleet hooks go in `.claude/settings.json`, never in skill frontmatter. Two hooks: "Set up the temp-root guard"
+   (do it) and "Set up the seat hook (optional)".
 
 ## Update the skills
 
@@ -66,7 +66,7 @@ check and label names must have none.
 
 | key | what the scripts do with it |
 | :--- | :--- |
-| `AOS_SKILLS_UPSTREAM` | optional: `aos-skills-update.py` source, `owner/repo` on GitHub or a git URL or path; default `airstack/pr-skills` |
+| `AOS_SKILLS_UPSTREAM` | optional: `aos-skills-update.py` source, `owner/repo` on GitHub or a git URL or path; default `harlantwood/pr-skills` |
 | `AOS_SKILLS_LOCK` | optional: the lock file, relative to the repo root; default `.aos-pr-skills.lock` |
 | `AOS_SKILLS_LOCAL_EDITS` | optional: `yes` (default) or `no`; `no` makes `aos-skills-update.py --check` exit 1 on an edit or an added file with no patch line, and refuses an ignored env file or lock |
 | `AOS_DIR` | optional: the machine-local fleet dir (workspaces, board, seats, reports, upstream cache), relative to the primary checkout or absolute; default `.aos` |
@@ -170,6 +170,29 @@ Add to `.claude/settings.json` `hooks`, each running
 
 Records go under `.aos/fleet/seats/`. Remove older `prompt`, `record`, `subagent-stop` entries. Optional
 backstop in `env`, above every `aos-compact-max`: `"CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000"`.
+
+## Set up the temp-root guard
+
+Every Claude Code session on a machine keeps its scratchpad and task output under one shared root,
+`/tmp/claude-<uid>/<project-slug>/<session-id>/`. A review subagent ran `rm -rf /tmp/claude-501` and wiped every
+running session's files. `scripts/aos-guard-rm.py` is a `PreToolUse` hook on `Bash`. Hooks run in
+bypass-permissions mode too.
+
+It denies a delete (`rm`, `rmdir`, `unlink`, `find ... -delete` or `-exec rm`) of `/tmp`, `/private/tmp`,
+`$TMPDIR`, a directory above one of them, `claude-<uid>` in one of them, or a project or session directory under
+that. A glob that matches one of those is denied too. A path below a session directory is allowed. It reads command
+lists, pipes, `cd`, wrappers such as `sudo`, and `bash -c`. It is best effort, and fails open.
+
+Add to `.claude/settings.json` `hooks`:
+
+```json
+"PreToolUse": [
+  { "matcher": "Bash", "hooks": [{ "type": "command", "command": "\"${CLAUDE_PROJECT_DIR:-.}/.agents/skills/pr-protocol/scripts/aos-guard-rm.py\"", "timeout": 5 }] }
+]
+```
+
+Do not add `permissions.deny` rules such as `Bash(rm -rf /tmp/claude-*)`: they match by prefix, so they also deny
+a delete inside your own scratchpad.
 
 ## Write the policy docs
 

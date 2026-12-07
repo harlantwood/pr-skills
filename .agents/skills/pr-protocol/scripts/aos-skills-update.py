@@ -6,7 +6,7 @@
     aos-skills-update.py --check             write nothing; report local edits, patches and a newer tag
 
 Run it from the consumer repo. It reads `.aos-pr-skills.env` (aos_env.py says which one):
-  AOS_SKILLS_UPSTREAM     `owner/repo` on GitHub, or a git URL or path; default airstack/pr-skills
+  AOS_SKILLS_UPSTREAM     `owner/repo` on GitHub, or a git URL or path; default harlantwood/pr-skills
   AOS_SKILLS_LOCK         the lock file, relative to the repo root; default .aos-pr-skills.lock
   AOS_SKILLS_LOCAL_EDITS  `yes` (default) or `no`; `no` makes --check fail on an edit, or a file added in an
                           upstream skill dir, with no patch line
@@ -37,7 +37,7 @@ sys.path.insert(0, str(HERE))
 import aos_env  # noqa: E402
 
 PREFIX = ".agents/skills/"
-DEFAULT_UPSTREAM = "airstack/pr-skills"
+DEFAULT_UPSTREAM = "harlantwood/pr-skills"
 DEFAULT_LOCK = ".aos-pr-skills.lock"
 HEADER = "# Written by aos-skills-update.py. Edit only patch lines: patch <path> <upstream PR or issue url>.\n"
 TAG = re.compile(r"^v\d+(\.\d+)*$")

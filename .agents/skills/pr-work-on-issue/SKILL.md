@@ -65,7 +65,7 @@ The entry seat for one issue: pick a mode, then run `pr-coordinator` (Land) or `
 7. Load `pr-implementer`. Follow its Build steps 2 to 4, its Handoff after every push, and its Never list. First
    push: `git push -u origin issue/<n>-<slug>`.
 8. Write the PR body under the claim's `Closes #<n>` (or `Refs`) line: every changed file, what you verified and
-   assumed. Closing keyword on that line only (pr-implementer, Build step 5). Run `gh pr ready <pr>`, then
+   assumed. Give each verified claim its evidence level (`../pr-protocol/references/rigor.md`, "Evidence"). Closing keyword on that line only (pr-implementer, Build step 5). Run `gh pr ready <pr>`, then
    `../pr-protocol/scripts/check-closing-intent.sh <pr> --expect '<n>'` (no `--expect` when the body only `Refs`).
 9. A part a subagent builds later gets its own linked draft before an earlier part lands:
    `aos-claim-issue.py <n> --branch <name> --refs`.

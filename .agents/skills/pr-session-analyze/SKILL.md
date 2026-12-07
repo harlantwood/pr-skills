@@ -36,7 +36,8 @@ Exit 1, or a time older than 7 days: use `24h`.
 
 2. Read the digest. Read the JSON only through a script.
 3. Before you name an outlier's cause, check its session with a per-session script ("Other questions"; 8-character
-   id from the digest). Only `usage` sums are real tokens; chars/4 is an estimate.
+   id from the digest). Only `usage` sums are real tokens; chars/4 is an estimate. Rule out that the figure measured
+   something else (`../pr-protocol/references/rigor.md`, "Evidence", step 5).
 4. Put `## Findings` just under the `# Fleet digest` title. At most 10 bullets, biggest cost first (weighted tokens,
    or hours):
 

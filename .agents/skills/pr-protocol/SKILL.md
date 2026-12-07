@@ -32,8 +32,8 @@ so the signature is the identity.
 | review subagent | `pr-review-subagent` | none |
 | merger | `pr-merger` | `lifecycle.md` |
 
-Every role also reads `references/harness.md`. Each skill arms at most one
-monitor.
+Every role also reads `references/harness.md`, and each `references/rigor.md` section its skill cites, at that
+step. Each skill arms at most one monitor.
 
 ## Repo docs
 

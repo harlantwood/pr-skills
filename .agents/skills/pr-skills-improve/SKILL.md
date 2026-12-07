@@ -48,7 +48,9 @@ Give each target one disposition (`references/run.md`, "Dispositions"). For each
      `references/install.md`, "Write .aos-pr-skills.env"), with the evidence, and log it under Handed off. An
      urgent fix also takes a `patch` line (pr-protocol `references/install.md`, "Make local edits").
    - `yes` or unset: edit it here, and file the same issue upstream so the next update keeps it.
-3. Make the smallest edit that removes the cost. A script edit comes with its test, written first.
+3. Make the smallest edit that removes the cost, at the highest level that works (`../pr-protocol/references/rigor.md`,
+   "Lessons"). A script check or a test beats doc text. A rule a doc already states that seats broke again moves up
+   one level. A script edit comes with its test, written first.
 
 ## Act
 

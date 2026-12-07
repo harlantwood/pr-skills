@@ -29,7 +29,10 @@ table names. Scripts: `../pr-protocol/scripts/`.
 1. Read the draft PR's body and thread once.
 2. Check every claim in the body against the code. Also `grep -rl <term>` ALL the specs (`docs/agents/domain.md`,
    "The design record") for one the change would contradict.
-3. Build on the PR's branch. Put a new test in the cheapest tier that catches the bug (`docs/agents/testing.md`,
+3. Build on the PR's branch. Name the data shape before you write logic, and keep the diff to the smallest change
+   that meets the scope (`../pr-protocol/references/rigor.md`, "Design" and "Change shape"). For a bug, reproduce it
+   and fix its first wrong decision, not the symptom (rigor.md, "Debug"). Write a bug's test first and see it fail
+   (rigor.md, "Tests"). Put a new test in the cheapest tier that catches the bug (`docs/agents/testing.md`,
    "Test tiers"). When a linked issue has a `From: <file>` line (`docs/agents/issue-tracker.md`, "Backlog
    files"), delete the quoted line from that file in this PR.
 4. Run the checks in `docs/agents/testing.md`, "Checks before a push", in the foreground. Quote each result line.
@@ -52,8 +55,10 @@ Post every act with `../pr-protocol/scripts/aos-tag.sh <pr> <action> --body-file
 
 1. Post `action=hold` before touching anything.
 2. `git switch <the PR's branch>` ("Resumed turns", below).
-3. Fix, rerun the Build step 4 checks, and push. A defect this PR's own change caused goes in a separate commit
-   that names that change.
+3. Fix the cause the finding names, not its symptom (`../pr-protocol/references/rigor.md`, "Debug"). Rerun the
+   Build step 4 checks, and push. A defect this PR's own change caused goes in a separate commit that names that
+   change. When a second fix for the same finding fails, attack the premise (rigor.md, "Debug", step 5) before you
+   write a third.
 4. Post `action=finding-ack` with `ids=` (the forge comment ids you answered) and `head=`.
 5. Post `action=hold-clear` with `head=`.
 

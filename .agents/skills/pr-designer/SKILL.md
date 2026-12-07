@@ -38,7 +38,9 @@ Read `../pr-protocol/SKILL.md` first, then the references its Roles table names 
 ## Procedure
 
 1. **Draft.** The problem (measured numbers and the commit they came from), two or three options, and your
-   recommendation. Name the gates and contracts (`docs/agents/domain.md`, "The design record") each option
+   recommendation. Each number keeps its run count, spread and limiter (`../pr-protocol/references/rigor.md`,
+   "Evidence", step 5). Judge each option by rigor.md, "Design". When earlier fixes for the issue failed, write the
+   premise they shared and test it (rigor.md, "Debug", step 5). Name the gates and contracts (`docs/agents/domain.md`, "The design record") each option
    crosses. Choose the record's form now (step 4).
 2. **Hold for review.**
    - **Under a director:** spec form: open the spec PR as a **draft** (step 4) and return its number. Comment

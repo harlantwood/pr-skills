@@ -46,7 +46,11 @@ candidate, whatever its severity.
 **Read `docs/DEVELOPMENT.md`, "Review focus", first.** A threat whose attacker could reach the same state by committing
 directly is an issue candidate at most. Do not propose a refusal, gate or check the design does not name. A finding is:
 code that disagrees with the design, a path the design's deletions left dangling, a hole you measured in a floor
-`docs/DEVELOPMENT.md`, "Review focus", names, or a test that cannot fail.
+`docs/DEVELOPMENT.md`, "Review focus", names, or a test that cannot fail. A guard that hides a state that should never
+exist is also a finding: ask for the fix where the state is made (`../pr-protocol/references/rigor.md`, "Debug").
+
+**Evidence.** Give each finding and your safety fact an evidence level (rigor.md, "Evidence"). A behavior finding
+at `ran` quotes the command and its result line. A finding you could not run says so.
 
 **Round 1: the PR's issue is a sample, not a census.** Re-derive the population it names, including from the issue's
 comments. Sweep a symbol population by AST, not by name. A site the issue names is in scope; waiving it to a
@@ -65,6 +69,8 @@ issue candidate.
   - Run tests only as `docs/agents/testing.md`, "Test economy", allows a reviewer: never a whole suite, since CI
     runs it at landing.
   - A survey runs each mutant against its module's test files; broad directories only for survivors.
+  - Judge each new or changed test with the two edits in rigor.md, "Tests". A test that fails when only the
+    internals change, with every visible result kept, is a NON-BLOCKING finding.
   - Ask what input separates fixed from broken (an "only its own" guard needs a two-job or two-dir fixture). Where
     every test stubs the accessor the code reads through, ask for one test with nothing stubbed on the read path.
   - On a deletion or rewrite, diff each touched test file's test-name set and assertion count, base vs head, and
@@ -101,7 +107,8 @@ keep the tree and name it, with the reason, in your Deviations line.
 Your final message, never a file. BLOCKS = incorrect or fragile behavior, a missed requirement, or damage you would
 block a merge over; else NON-BLOCKING or not a finding.
 - Verdict recommendation: BLOCKS / NON-BLOCKING / LGTM + one sentence.
-- Numbered findings (file:line, what is wrong, what would make it right).
+- Safety fact: the one fact the change is safe because of, and its evidence level.
+- Numbered findings (file:line, what is wrong, what would make it right, evidence level).
 - Commits pushed (shas), if any.
 - Issue candidates, if any.
 - Deviations, if any (pr-protocol, Deviation).

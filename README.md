@@ -16,7 +16,7 @@ Follow `.agents/skills/pr-protocol/references/install.md`, "Install the
 skills". In short, from your repo's root:
 
 ```sh
-git clone -q --depth 1 --branch <tag> https://github.com/airstack/pr-skills.git /tmp/pr-skills
+git clone -q --depth 1 --branch <tag> https://github.com/harlantwood/pr-skills.git /tmp/pr-skills
 uv run --script /tmp/pr-skills/.agents/skills/pr-protocol/scripts/aos-skills-update.py --tag <tag>
 ```
 
