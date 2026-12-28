@@ -64,6 +64,7 @@ class Delta(unittest.TestCase):
         out = self.delta()
         self.assertIn("Resolution in", out)
         self.assertNotIn("diff --git", out)
+        self.assertNotIn("Conflicts in", out)
         (self.root / "file").write_text("manual\n")
         self.git("commit", "-a", "--amend", "--no-edit")
         self.assertIn("+manual", self.delta())
@@ -83,6 +84,32 @@ class Delta(unittest.TestCase):
         self.git("merge", "main", code=1)
         self.commit("resolved")
         self.assertIn("+resolved", self.delta())
+
+    def test_conflict_that_keeps_one_side_is_listed(self):
+        # Git leaves no markers in a binary file, or in a file that one side deleted. It keeps one side in its tree.
+        # A resolution that keeps the same side drops the other change and shows no diff.
+        def write(logo):
+            (self.root / "logo").write_bytes(b"\0" + logo)
+            self.git("add", "logo")
+        self.git("checkout", "main")
+        write(b"old")
+        self.commit("old", "gone")
+        self.git("checkout", "topic")
+        self.git("merge", "--no-edit", "main")
+        write(b"topic")
+        self.reviewed = self.commit("topic", "gone")
+        self.git("checkout", "main")
+        write(b"main")
+        self.git("rm", "gone")
+        self.git("commit", "-m", "drop gone")
+        self.git("checkout", "topic")
+        self.git("merge", "main", code=1)
+        self.git("checkout", "--ours", "logo")
+        self.git("add", "logo", "gone")
+        self.git("commit", "--no-edit")
+        out = self.delta()
+        self.assertNotIn("diff --git", out)
+        self.assertRegex(out, r"Conflicts in .*\ngone\nlogo\n")
 
     def test_rewrite(self):
         self.advance()
