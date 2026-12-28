@@ -3,7 +3,7 @@
 What each release changes, newest first. [MIGRATION.md](MIGRATION.md) lists what you must do. The release page of a tag
 is its section here.
 
-## v0.10.3001 — unreleased
+## v0.10.3001 — 2026-12-28
 
 The first release of this fork on the 0.10 design. It is Airstack v0.10.30 plus the changes below.
 To move from Airstack's release, install this tag with `scripts/install.sh`. No other repository change is required.
