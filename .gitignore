@@ -1,3 +1,15 @@
 __pycache__/
 .pytest_cache/
+.venv/
 .ruff_cache/
+.aos/*
+!.aos/aos
+.aos-pr-skills/
+.claude/worktrees/
+.claude/settings.local.json
+.DS_Store
+/benchmarks/config.local.json
+local/
+*.sqlite*
+*.db*
+.env*
