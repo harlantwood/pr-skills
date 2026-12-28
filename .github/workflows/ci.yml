@@ -46,6 +46,8 @@ jobs:
       - name: Full suite
         if: steps.scope.outputs.docs_only != 'true'
         run: scripts/test.sh
+  # Every step runs, so that one run shows all that fails. The branch rules require only "tests", because GitHub
+  # sometimes has no Mac runner free.
   macos:
     runs-on: macos-latest
     timeout-minutes: 30
@@ -64,6 +66,8 @@ jobs:
       - name: macOS sources
         run: scripts/test.sh tests.test_darwin
       - name: Rehearse install, upgrade and rollback
+        if: ${{ !cancelled() }}
         run: scripts/rehearse.sh
       - name: Full suite
+        if: ${{ !cancelled() }}
         run: scripts/test.sh

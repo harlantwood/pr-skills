@@ -6,6 +6,7 @@ import os
 import re
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -519,6 +520,7 @@ class Coordination(CoordinationCase):
         self.people["b"] = replace(self.people["b"], process=claims.identity())
         self.assertIn("please answer", self.run_as("b", "inbox"))
 
+    @unittest.skipIf(sys.platform == "darwin", "macOS has no PID namespaces. test_darwin covers a reused PID there")
     def test_reused_pid_proven_before_reading_private_namespace(self):
         sender = claims.identity()
         namespace = sender.split("/")[1]

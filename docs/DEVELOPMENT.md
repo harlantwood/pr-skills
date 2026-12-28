@@ -5,7 +5,7 @@ This guide is for work on this repository. To use pr-skills in your own reposito
 
 ## Set up
 
-You need Linux, Git and Python 3.15. The code uses the standard library only, so there is nothing to install.
+You need Linux or macOS, Git and Python 3.15. The code uses the standard library only, so there is nothing to install.
 `gh`, `t3` and `test-broker` are optional. The tests use stand-ins for them.
 
 ```sh

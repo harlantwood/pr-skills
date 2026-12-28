@@ -5,6 +5,7 @@ import os
 import re
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -21,6 +22,13 @@ STARTERS = {
     name: f"aos:starters/{name}.md"
     for name in ("review", "security", "testing", "landing", "issues", "worktrees", "development", "versions", "improve")
 } | {"protocol": "pr:protocol.md"}
+
+
+def open_files(pid):
+    if sys.platform != "darwin":
+        return [fd.resolve() for fd in Path(f"/proc/{pid}/fd").iterdir()]
+    listing = subprocess.check_output(["lsof", "-p", str(pid), "-Fn"], text=True)
+    return [Path(line[1:]) for line in listing.splitlines() if line.startswith("n")]
 
 
 class Release(unittest.TestCase):
@@ -1104,8 +1112,7 @@ exec "$REAL_PYTHON" "$@"
                 self.assertFalse((cli / version).exists())
                 self.assertIsNone(wait.poll())
                 self.assertTrue((cli / "0.10.2").exists())
-                self.assertIn(cli / "0.10.2/.aos-release",
-                              [fd.resolve() for fd in Path(f"/proc/{wait.pid}/fd").iterdir()])
+                self.assertIn((cli / "0.10.2/.aos-release").resolve(), open_files(wait.pid))
                 self.assertFalse((linked / ".aos/aos").exists())
             finally:
                 wait.terminate()

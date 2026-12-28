@@ -8,7 +8,7 @@ Install only from a published `v*` tag. Never install from `main`.
 
 You need:
 
-- Linux and a local disk with at least 5 GiB free
+- Linux or macOS, and a local disk with at least 5 GiB free
 - Git
 - Python 3.15, with no extra packages
 - The GitHub CLI `gh`, signed in to each account that the configuration names

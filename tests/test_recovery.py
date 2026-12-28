@@ -70,7 +70,8 @@ state.close()
             pid = int(proc.stdout.readline())
             try:
                 self.assertEqual(proc.wait(timeout=10), 0)
-                self.assertIn("T (stopped)", Path(f"/proc/{pid}/status").read_text())
+                state = subprocess.check_output(["ps", "-o", "state=", "-p", str(pid)], text=True)
+                self.assertTrue(state.startswith("T"), state)
             finally:
                 os.kill(pid, signal.SIGKILL)
         self.assertEqual(reader.status(self.store)["high"], 2)

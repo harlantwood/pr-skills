@@ -31,7 +31,7 @@ One user with one agent can use the skills without a board. Read [Concepts](docs
 
 ## Requirements
 
-- Linux with a local disk. macOS and Windows are not supported yet.
+- Linux or macOS with a local disk. Windows is not supported yet.
 - Git and Python 3.15. AOS has no other Python dependencies.
 - The [GitHub CLI](https://cli.github.com) `gh`, signed in to your account.
 - 5 GiB of free disk space for the installer. Each project reserves 256 MiB.

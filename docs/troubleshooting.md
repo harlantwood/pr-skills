@@ -93,9 +93,10 @@ that nothing happened.
 
 AOS reads tokens from `gh`. It does not use other password stores.
 
-### Linux only
+### Linux and macOS only
 
-AOS depends on Linux file locks and process data. It stops on an unknown filesystem.
+AOS reads file locks and process data from the system. It stops on an unknown filesystem.
+Windows is not supported.
 
 ## Report a problem
 
