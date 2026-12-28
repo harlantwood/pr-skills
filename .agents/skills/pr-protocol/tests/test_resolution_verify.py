@@ -27,17 +27,17 @@ class Repo:
         return subprocess.run(["git", *a], cwd=self.path, check=True,
                               capture_output=True, text=True).stdout.strip()
 
-    def write(self, rel: str, text: str):
+    def write(self, rel: str, text: str | bytes):
         p = self.path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text)
+        p.write_bytes(text if isinstance(text, bytes) else text.encode())
         self.git("add", rel)
 
     def commit(self, msg: str) -> str:
         self.git("commit", "-qm", msg)
         return self.git("rev-parse", "HEAD")
 
-    def merge_by_hand(self, other: str, files: dict[str, str], msg="resolve") -> str:
+    def merge_by_hand(self, other: str, files: dict[str, str | bytes], msg="resolve") -> str:
         # A merge commit whose tree is exactly what the author says it is —
         # the shape a conflict resolution has whatever git would have made.
         subprocess.run(["git", "merge", "--no-commit", "--no-ff", other], cwd=self.path,
@@ -119,6 +119,52 @@ def test_a_hand_edit_outside_the_conflict_needs_a_read_even_when_cc_hides_it(rep
     assert proc.returncode == 0, out
     assert _result(out).startswith("RESULT: READ 1 path(s): y.py"), out
     assert "EXTRA: y.py" in out, out
+
+
+def conflict_on(tmp_path, rel: str, base, pr, main) -> Repo:
+    """A repo whose PR and main each change one file, `rel`, checked out on the PR."""
+    r = Repo(tmp_path / "one")
+    r.write(rel, base)
+    r.commit("base")
+    r.git("checkout", "-qb", "pr")
+    r.write(rel, pr)
+    r.signoff = r.commit("pr side")
+    r.git("checkout", "-q", "main")
+    r.write(rel, main)
+    r.commit("main side")
+    r.git("checkout", "-q", "pr")
+    return r
+
+
+@pytest.mark.parametrize("kept", [b"\0pr", b"\0main"])
+def test_a_conflicted_binary_file_needs_a_read(tmp_path, kept):
+    # A binary diff has no +/- lines. Compared by those alone, any two binary changes are the same change.
+    r = conflict_on(tmp_path, "logo.png", b"\0base", b"\0pr", b"\0main")
+    merged = r.merge_by_hand("main", {"logo.png": kept})
+    proc, out = run(r, r.signoff, merged, "--base", "main")
+    assert proc.returncode == 0, out
+    assert _result(out).startswith("RESULT: READ 1 path(s): logo.png"), out
+
+
+def test_a_reviewed_deletion_that_prints_like_a_diff_header_is_not_lost(tmp_path):
+    # Deleting the SQL comment `-- old` prints `--- old`, the shape of a file header. The PR deleted it, and the
+    # resolution brought it back.
+    r = conflict_on(tmp_path, "q.sql", "-- old\nselect 1;\n", "select 1;\nselect 2;\n",
+                    "-- old\nselect 1;\nselect 3;\n")
+    merged = r.merge_by_hand("main", {"q.sql": "-- old\nselect 1;\nselect 3;\nselect 2;\n"})
+    proc, out = run(r, r.signoff, merged, "--base", "main")
+    assert proc.returncode == 0, out
+    assert _result(out).startswith("RESULT: READ 1 path(s): q.sql"), out
+
+
+@pytest.mark.parametrize("config", [("diff.external", "true"), ("color.diff", "always")])
+def test_the_users_diff_config_does_not_hide_a_dropped_hunk(repo, config):
+    # An external diff tool, or forced color, leaves no line that starts with + or -.
+    repo.git("config", *config)
+    merged = repo.merge_by_hand("main", {TABLE: ROWS + "| `p.py` | p |\n", "x.py": X_BOTH, "y.py": "y = 2\n"})
+    proc, out = run(repo, repo.signoff, merged, "--base", "main")
+    assert proc.returncode == 0, out
+    assert _result(out).startswith("RESULT: READ 1 path(s): " + TABLE), out
 
 
 def test_the_read_file_carries_both_diffs_for_every_read_path(repo, tmp_path):

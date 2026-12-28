@@ -38,12 +38,16 @@ OKLIST="$TMP/.ok"
 : > "$OKLIST"
 while read -r pr; do
   [ -n "$pr" ] || continue
-  if gh api --paginate "repos/{owner}/{repo}/pulls/${pr}/files" --jq '.[].filename' 2>/dev/null \
-      | LC_ALL=C sort -u > "$TMP/f.$pr"; then
+  # A rename changes two paths: a PR that edits the old one collides with it.
+  # `n.<pr>` is the PR's size, so there a rename is one file.
+  if gh api --paginate "repos/{owner}/{repo}/pulls/${pr}/files" \
+      --jq '.[] | "new \(.filename)", (select(.status == "renamed") | "old \(.previous_filename)")' \
+      > "$TMP/.raw" 2>/dev/null; then
+    cut -d' ' -f2- "$TMP/.raw" | LC_ALL=C sort -u > "$TMP/f.$pr"
+    awk '/^new / { n++ } END { print n + 0 }' "$TMP/.raw" > "$TMP/n.$pr"
     printf '%s\n' "$pr" >> "$OKLIST"
   else
     err "gh-pr-view-files-failed pr=$pr"
-    rm -f "$TMP/f.$pr"
   fi
 done < "$WANT"
 
@@ -68,7 +72,7 @@ while read -r a; do
 done < "$OKLIST"
 
 while read -r pr; do
-  echo "FILES|$pr|$(wc -l < "$TMP/f.$pr" | tr -d ' ')"
+  echo "FILES|$pr|$(cat "$TMP/n.$pr")"
 done < "$OKLIST"
 
 # Widest first, colliding PRs ahead of disjoint ones.
@@ -80,7 +84,7 @@ done < "$OKLIST"
       else
         [ "$group" = "disjoint" ] || continue
       fi
-      printf '%s %s\n' "$(wc -l < "$TMP/f.$pr" | tr -d ' ')" "$pr"
+      printf '%s %s\n' "$(cat "$TMP/n.$pr")" "$pr"
     done < "$OKLIST" | LC_ALL=C sort -k1,1nr -k2,2n | while read -r _cnt pr; do
       printf '%s\n' "$pr"
     done
