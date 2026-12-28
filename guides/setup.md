@@ -246,6 +246,25 @@ See [Test-broker evidence](https://github.com/airstack/pr-skills/blob/main/docs/
 | Chat | None | `slack` |
 | Harness | `local`, `claude`, `codex`, `t3` | `fake` |
 
+## Guard the shared temp folder (Claude Code)
+
+All Claude Code sessions of one user on a machine keep their scratch files under one folder, `/tmp/claude-<uid>`.
+One `rm -rf` of it wipes the files of every running session. The hook `aos-guard-rm.py` refuses such a command.
+It also refuses to delete `/tmp`, `$TMPDIR` and the project and session folders. Paths below a session folder stay allowed.
+It is best effort and fails open. It works in bypass-permissions mode too.
+
+Add it to `hooks` in `.claude/settings.json`. If `docs.pr` names another directory, use that path.
+
+```json
+"PreToolUse": [
+  {"matcher": "Bash", "hooks": [{"type": "command", "timeout": 5,
+    "command": "\"${CLAUDE_PROJECT_DIR:-.}/.agents/skills/pr-protocol/hooks/aos-guard-rm.py\""}]}
+]
+```
+
+Do not use a `permissions.deny` rule such as `Bash(rm -rf /tmp/claude-*)` instead. It also blocks a delete inside your own
+scratch folder.
+
 ## Optional scoped memory
 
 Before upgrading, rename any custom docs roots named `workspace` or
