@@ -157,7 +157,12 @@ class Writer:
 
     def send(self, batch):
         if self.channel is None:
-            parent, child = socket.socketpair(type=socket.SOCK_SEQPACKET)
+            if sys.platform == "darwin":
+                from aos.core import darwin
+
+                parent, child = darwin.packets()
+            else:
+                parent, child = socket.socketpair(type=socket.SOCK_SEQPACKET)
             with child:
                 self.worker = subprocess.Popen(
                     [
@@ -191,11 +196,19 @@ class Writer:
             self.channel = None
 
 
+def receive(channel):
+    try:
+        return channel.recv(1 << 20)
+    except ConnectionResetError:
+        # A macOS datagram pair reports a closed peer this way, after the queued packets.
+        return b""
+
+
 def consume():
     os.umask(0o077)
     root, cap = Path(sys.argv[1]), int(sys.argv[2])
     with socket.socket(fileno=0) as channel:
-        while packet := channel.recv(1 << 20):
+        while packet := receive(channel):
             dropped, log_dropped, batch = json.loads(packet)
             if log_dropped:
                 loss(root / "events", log_dropped, "log_overflow")

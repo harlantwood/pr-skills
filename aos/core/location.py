@@ -1,22 +1,27 @@
-"""Linux local storage. Fail closed on unrecognized mounts, even for sidecars."""
+"""Local storage. Fail closed on unrecognized mounts, even for sidecars."""
 
 import os
 import re
 import stat
+import sys
 from pathlib import Path
 
-LOCAL = {"ext2", "ext3", "ext4", "xfs", "btrfs", "tmpfs", "zfs", "f2fs"}
+LOCAL = {"ext2", "ext3", "ext4", "xfs", "btrfs", "tmpfs", "zfs", "f2fs", "apfs", "hfs"}
 RESERVE = 256 << 20
 
 
 def sqlite_uri(path):
-    """Escape SQLite URI delimiters in an absolute Linux filename."""
+    """Escape SQLite URI delimiters in an absolute filename."""
     if not path.is_absolute():
         raise ValueError("Expected an absolute SQLite path")
     return "file:" + str(path).replace("%", "%25").replace("?", "%3F").replace("#", "%23")
 
 
 def mounts():
+    if sys.platform == "darwin":
+        from . import darwin
+
+        return darwin.mounts()
     result = {}
     for line in Path("/proc/self/mountinfo").read_text().splitlines():
         mount = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), line.split()[4])
@@ -59,6 +64,15 @@ def database(path, table):
         check(Path(str(path) + suffix), table)
 
 
+def allocate(fd, size):
+    if sys.platform == "darwin":
+        from . import darwin
+
+        darwin.allocate(fd, size)
+    else:
+        os.posix_fallocate(fd, 0, size)
+
+
 def provision(root, *, reserve=True):
     table = mounts()
     for folder in (
@@ -76,5 +90,5 @@ def provision(root, *, reserve=True):
         return
     with (root / "state/reserve").open("xb") as reserve:
         os.fchmod(reserve.fileno(), 0o600)
-        os.posix_fallocate(reserve.fileno(), 0, RESERVE)
+        allocate(reserve.fileno(), RESERVE)
         os.fsync(reserve.fileno())

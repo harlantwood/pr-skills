@@ -1,6 +1,7 @@
 """Local process identity and the shared wake policy for thread providers."""
 
 import os
+import sys
 import time
 from itertools import islice
 from pathlib import Path
@@ -25,6 +26,14 @@ def ancestors(pid):
         if pid <= 1:
             break
         try:
+            if sys.platform == "darwin":
+                from aos.core import darwin
+
+                name, above = darwin.parent(pid)
+                if name is not None:
+                    yield pid, name, claims.identity(pid)
+                pid = above
+                continue
             name, _, tail = (
                 Path(f"/proc/{pid}/stat").read_text(errors="replace").rpartition(")")
             )
