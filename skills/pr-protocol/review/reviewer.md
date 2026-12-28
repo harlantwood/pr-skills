@@ -12,6 +12,10 @@ Follow the [shared rules](../protocol.md).
 3. `aos pr tests <n>` names the head, base and failed steps when available. Run only the checks needed to settle a doubt.
    Never assume a check passed.
 4. Separate observed failures from plausible risks. Report missing evidence.
+5. Judge each new or changed test with two imagined edits (`aos read 'pr:rigor.md#Tests'`).
+   Break the behavior: the test must fail. Change only the internals: the test must pass.
+6. A guard that hides a state that should never exist is a finding. Ask for the fix where that state is made
+   (`aos read 'pr:rigor.md#Debug'`).
 
 ## Recheck a fix
 
@@ -24,6 +28,8 @@ For an initial cold read, start without earlier findings.
 ## Verdict
 
 Pin every verdict to the head you reviewed with `--head <full sha>`.
+Name the one fact that makes the change safe. Give that fact and each finding an evidence level
+(`aos read 'pr:rigor.md#Evidence'`). Say which findings you could not run.
 
 - GitHub rejects native approval by the PR author's account. Without a role account, you use the project account.
 - If your account opened the PR, use `aos pr review <n> --head <sha> --approve-comment --body "<evidence>"`.

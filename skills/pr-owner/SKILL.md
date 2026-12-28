@@ -24,13 +24,15 @@ Continue past the plan. Report a push, a PR, a blocker or a named run with an ET
    `aos issue claim <n>` or `aos pr claim <n>`. Add `--lane <lane>` for lane work. Keep the original scope.
 3. If implementing the work yourself, run `aos read @worktrees @development`.
    For version or release work, run `aos read @versions`.
-   Implement here or brief one [implementer](../pr-implementer/SKILL.md) with:
+   If you implement here, follow steps 3 and 6 of the [implementer](../pr-implementer/SKILL.md) skill.
+   Otherwise brief one [implementer](../pr-implementer/SKILL.md) with:
    the issues, target branch, start commit, acceptance cases, exclusions, required checks and whether it may push.
 4. Select checks with `aos read @testing`. Run focused and required checks. Push the branch. AOS reads its head from GitHub.
 5. Open the PR with `aos pr create --draft --branch <branch> --title "<title>" --body "<body>"`. Add `--base <branch>`
    when the target is not `main`. For each issue this PR finishes, add `Closes <owner>/<repo>#<n>` to the body.
    If GitHub rejects drafts, retry without `--draft`.
    For lane work, add `--lane <lane>` to PR creation.
+   In the body, give each claim its evidence level. Name the one fact that makes a risky-looking change safe.
 6. Link every issue the PR works on with `aos pr link-issues <n> <issue>...`.
    Write `Closes <owner>/<repo>#<n>` only for issues the PR finishes. A mention without a keyword closes nothing.
    Unless you already hold the PR assignment, run `aos pr claim <n>` before review.
@@ -79,6 +81,7 @@ check_stack() {
    - Security reviewer runs `aos seat start security-reviewer --return-to @<your alias>`.
 4. A reviewer sharing the PR author’s GitHub account can sign off by comment. Native approval needs a different account.
 5. The verdict notice is the reviewer's report.
+   If an approval rests on a safety fact that is only `said`, ask the reader for evidence before you land.
    For requested changes, fix all findings in one pass and return the delta to the same reader.
    Mark each new head ready before its recheck.
    If that reader cannot resume, start an independent replacement of the required tier and role.

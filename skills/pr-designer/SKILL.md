@@ -10,6 +10,8 @@ Start with `aos seat start designer --assignment <id>`. It prints the shared rul
 
 Read the issue with `aos issue view <n>`. Check the current architecture and constraints.
 Propose the smallest viable change, the alternatives, the risks and verifiable acceptance cases.
+Judge each option with `aos read 'pr:rigor.md#Design'`. Give each number its run count, spread and limiting factor.
+If earlier fixes for this issue failed, write the premise they shared and test it.
 For an existing proposal, check earlier decisions and explain which assumptions changed.
 In a council, compare the proposals against the same acceptance cases. Record open disagreements.
 Separate recommendations from decisions the requester approved. Approval of a design does not start implementation.

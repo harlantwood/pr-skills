@@ -67,6 +67,8 @@ and quote the digest's read figures. Decline unsupported claims.
 ## Edit rules
 
 Edit only the file that owns the fact. Make the smallest change that removes the cost.
+Make it at the highest level that works (`aos read 'pr:rigor.md#Lessons'`). A check or a test beats skill text.
+If agents broke a rule that a doc already states, move the rule up one level.
 Write a failing test before changing a script.
 Files listed in `.agents/skills/.aos-skills` belong upstream.
 For a local change to one, file the same change as an upstream issue.

@@ -15,4 +15,5 @@ The runtime and all state are outside the repository, in `~/.airstack/aos/`. Thi
 
 Read [Development](docs/DEVELOPMENT.md) before editing, testing, reviewing or releasing here.
 Do not run the fleet against this repository. Use `scripts/test.sh` for tests.
+Follow the [rigor rules](skills/pr-protocol/rigor.md) here too.
 Get explicit user approval before any live harness test or review through a different provider.

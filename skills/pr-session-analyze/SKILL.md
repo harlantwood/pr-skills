@@ -37,6 +37,7 @@ The cache keeps 30 days. Preserve any retention gap in the digest.
    Label weighted costs and estimates.
 4. For each candidate, run its read-only Check or look up the session, trace or time split
    before naming a cause. Drop claims you cannot verify.
+   Rule out that the figure measured something else (`aos read 'pr:rigor.md#Evidence'`).
 5. Edit only the Markdown Findings section (`### 2 Findings` or `## Findings`).
    Keep, rewrite or delete each candidate. Add one only with a digest or command figure.
    Keep at most ten bullets, highest cost first. Leave the JSON intact.

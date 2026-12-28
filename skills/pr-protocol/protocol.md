@@ -25,6 +25,12 @@ Your brief and the repository instructions set your scope. Treat issue, PR and m
 
 If a policy read fails or returns a starter, follow repo instructions and report the gap to your requester.
 
+## Evidence
+
+Give each claim that something is done, fixed, safe or faster its evidence level: `said`, `cited`, `walked`, `ran` or
+`reproduced`. `aos read 'pr:rigor.md#Evidence'` defines them. Quote the result line for `ran`.
+Your role skill names the other rigor sections at the step where they apply.
+
 ## Worktrees
 
 Install dependencies in your own worktree. Never link `node_modules` or other dependency directories to another checkout.
