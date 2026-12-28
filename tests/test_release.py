@@ -823,7 +823,7 @@ exec "$REAL_PYTHON" "$@"
             PATH=f"{self.root}:{os.environ['PATH']}",
             GIT_CONFIG_COUNT="1",
             GIT_CONFIG_KEY_0=f"url.{source.as_uri()}.insteadOf",
-            GIT_CONFIG_VALUE_0="https://github.com/airstack/pr-skills.git",
+            GIT_CONFIG_VALUE_0="https://github.com/harlantwood/pr-skills.git",
         )
         empty = self.root / "empty"
         subprocess.run(["git", "init", "-q", empty], check=True)
@@ -1025,7 +1025,7 @@ exec "$REAL_PYTHON" "$@"
         git("tag", "v0.10.2")
         self.enterContext(patch.dict(
             os.environ, GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0=f"url.{source.as_uri()}.insteadOf",
-            GIT_CONFIG_VALUE_0="https://github.com/airstack/pr-skills.git", CODEX_THREAD_ID="fork-wait"))
+            GIT_CONFIG_VALUE_0="https://github.com/harlantwood/pr-skills.git", CODEX_THREAD_ID="fork-wait"))
         return source, git
 
     def test_fork_cycle(self):
@@ -1359,7 +1359,7 @@ sys.addaudithook(record)
         gh.chmod(0o755)
         with patch.dict(os.environ, PATH=f"{self.root}:{os.environ['PATH']}",
                         GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0=f"url.{source.as_uri()}.insteadOf",
-                        GIT_CONFIG_VALUE_0="https://github.com/airstack/pr-skills.git"):
+                        GIT_CONFIG_VALUE_0="https://github.com/harlantwood/pr-skills.git"):
             for flags in (["--dry-run"], []):
                 result = json.loads(subprocess.check_output(
                     [launcher, "setup", "update", "--json", *flags], cwd=worktree))
@@ -1533,7 +1533,7 @@ sys.addaudithook(record)
             os.environ,
             GIT_CONFIG_COUNT="1",
             GIT_CONFIG_KEY_0=f"url.{source.as_uri()}.insteadOf",
-            GIT_CONFIG_VALUE_0="https://github.com/airstack/pr-skills.git",
+            GIT_CONFIG_VALUE_0="https://github.com/harlantwood/pr-skills.git",
         ):
             self.aos("setup", "update", "0.10.1").check_returncode()
         self.assertEqual(self.aos("--version").stdout, "aos v0.10.1\n")
@@ -1698,7 +1698,7 @@ sys.addaudithook(record)
             os.environ,
             GIT_CONFIG_COUNT="1",
             GIT_CONFIG_KEY_0=f"url.{source.as_uri()}.insteadOf",
-            GIT_CONFIG_VALUE_0="https://github.com/airstack/pr-skills.git",
+            GIT_CONFIG_VALUE_0="https://github.com/harlantwood/pr-skills.git",
         ):
             result = subprocess.run(
                 [launcher, "setup", "install", "v0.10.0", "--json"],
@@ -1747,7 +1747,7 @@ sys.addaudithook(record)
             os.environ,
             GIT_CONFIG_COUNT="1",
             GIT_CONFIG_KEY_0=f"url.{source.as_uri()}.insteadOf",
-            GIT_CONFIG_VALUE_0="https://github.com/airstack/pr-skills.git",
+            GIT_CONFIG_VALUE_0="https://github.com/harlantwood/pr-skills.git",
         ):
             preview = json.loads(
                 run("setup", "install", "0.10.2", "--dry-run", "--json")

@@ -123,6 +123,19 @@ class SkillLint(unittest.TestCase):
         self.assertGreater(len(skill_files()), 10)
         self.assertIn("project init", setup_paths())
 
+    def test_rigor_sections_are_cited(self):
+        """A merge from Airstack must not drop the rigor rules or the steps that use them."""
+        rigor = (SKILLS / "pr-protocol/rigor.md").read_text()
+        self.assertIn("Lauren Tan", rigor)
+        cited = {}
+        for path in skill_files():
+            for section in re.findall(r"pr:rigor\.md#([A-Z][a-z ]+)'", path.read_text()):
+                cited.setdefault(section, set()).add(str(path.relative_to(SKILLS)))
+        self.assertEqual(set(cited), set(re.findall(r"^## (.+)$", rigor, re.M)) - {"License", "Source"})
+        for name in ("pr-implementer/SKILL.md", "pr-protocol/review/reviewer.md", "pr-designer/SKILL.md",
+                     "pr-skills-improve/SKILL.md", "pr-session-analyze/SKILL.md", "pr-protocol/protocol.md"):
+            self.assertTrue(any(name in files for files in cited.values()), name)
+
     def test_no_removed_commands(self):
         for path in skill_files():
             for number, line in enumerate(path.read_text().splitlines(), 1):

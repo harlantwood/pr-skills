@@ -24,7 +24,7 @@ unset CLAUDE_CODE_SESSION_ID CLAUDE_CODE_AGENT_ID CLAUDE_CODE_CHILD_SESSION T3CO
 install="$work/distribution/scripts/install.sh"
 # Route the normal release fetch to the second disposable tag.
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$work/distribution.insteadOf"
-export GIT_CONFIG_VALUE_0=https://github.com/airstack/pr-skills.git
+export GIT_CONFIG_VALUE_0=https://github.com/harlantwood/pr-skills.git
 
 "$install" . v0.10.1-rehearsal.1
 .aos/aos project init --id rehearsal --name Rehearsal --alias dev

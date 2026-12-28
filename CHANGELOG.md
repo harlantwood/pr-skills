@@ -3,10 +3,16 @@
 What each release changes, newest first. [MIGRATION.md](MIGRATION.md) lists what you must do. The release page of a tag
 is its section here.
 
-## v0.10.31 — unreleased
+## v0.10.3001 — unreleased
 
-No repository change is required. Run `aos setup skills update` to get the changed skill.
+The first release of this fork on the 0.10 design. It is Airstack v0.10.30 plus the changes below.
+To move from Airstack's release, install this tag with `scripts/install.sh`. No other repository change is required.
 
+- **Rigor rules.** `pr:rigor.md` holds Lauren Tan's pstack principles for evidence, debugging, tests, change shape, design and
+  lessons. The shared rules and six roles use them at the step where they apply.
+- **Temp-root guard.** The hook `aos-guard-rm.py` refuses to delete the scratch folder that all Claude Code sessions on a
+  machine share. It is off until you add it. See `aos read 'aos:setup.md#guard-the-shared-temp-folder-claude-code'`.
+- **Updates come from this fork.** `aos setup update` and `aos setup fork` read `harlantwood/pr-skills`.
 - **Lost changes in a merge resolution.** `aos read pr:review/delta.md` called a merge clean when its resolution showed no diff.
   Git leaves no markers in a conflicted binary file, or in a file that one side deleted. It keeps one side. A resolution that
   kept the same side dropped the other change without a trace. The check now lists every file that had a conflict.

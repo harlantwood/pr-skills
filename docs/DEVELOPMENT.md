@@ -9,7 +9,7 @@ You need Linux, Git and Python 3.15. The code uses the standard library only, so
 `gh`, `t3` and `test-broker` are optional. The tests use stand-ins for them.
 
 ```sh
-git clone https://github.com/airstack/pr-skills.git
+git clone https://github.com/harlantwood/pr-skills.git
 cd pr-skills
 scripts/test.sh tests.test_docs
 ```
@@ -99,6 +99,18 @@ writes to GitHub.
   suggestions. Name the commit you reviewed.
 - Resolve every blocker and wait for the `tests` check before you merge.
 
+## Follow Airstack
+
+Merge an Airstack release tag, never its `main`, and take its side by default. Then check what this fork keeps:
+`skills/pr-protocol/rigor.md` and each `pr:rigor.md` citation, the temp-root guard and `REPO` in `aos/host/installation.py`.
+
+```sh
+git fetch --tags https://github.com/airstack/pr-skills.git
+git merge vX.Y.Z
+```
+
+Send a fix for Airstack's own code to Airstack too. Carry it here until a release includes it.
+
 ## Release
 
 A pushed `v*` tag publishes a release. Nothing else does. A merge to `main` never releases.
@@ -121,6 +133,10 @@ A pushed `v*` tag publishes a release. Nothing else does. A merge to `main` neve
 7. Check that the [release workflow](../.github/workflows/release.yml) published the notes. It fails if the changelog
    section is missing or still says `unreleased`.
 8. Install the tag into a temporary repository with the commands from the [README](../README.md#quick-start).
+
+This fork numbers a release from the Airstack release under it: the Airstack patch number, then two digits.
+The first release on v0.10.30 is `v0.10.3001`, and the next is `v0.10.3002`. A fork tag then never equals an Airstack tag,
+and `aos setup update` still picks the newest.
 
 Tags never move. After a mistake, release a new version. A tag such as `v0.11.0-rc.1` publishes a pre-release and
 does not become the latest release. It needs its own changelog section.

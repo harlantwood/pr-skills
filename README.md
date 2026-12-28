@@ -10,6 +10,9 @@ It has two parts:
 AOS runs on your machine. It needs no server and no daemon. GitHub issues, PRs and your repository
 stay the lasting record.
 
+This is a fork of [airstack/pr-skills](https://github.com/airstack/pr-skills). It follows Airstack's releases and adds
+[Lauren Tan's rigor rules](skills/pr-protocol/rigor.md) and a [guard for the shared temp folder](guides/setup.md#guard-the-shared-temp-folder-claude-code).
+
 ## How it works
 
 - **Seat.** Each agent session gets a seat. A seat has a name such as `@owner-3`, a role and an inbox.
@@ -36,14 +39,14 @@ One user with one agent can use the skills without a board. Read [Concepts](docs
 ## Quick start
 
 Run these commands in the main checkout of your own repository.
-Choose a tag from the [releases page](https://github.com/airstack/pr-skills/releases).
+Choose a tag from the [releases page](https://github.com/harlantwood/pr-skills/releases).
 Never install from `main`.
 
 1. Install AOS and the skills.
 
    ```sh
-   TAG=v0.10.30
-   git clone --branch "$TAG" --single-branch https://github.com/airstack/pr-skills.git ../aos-release
+   TAG=v0.10.3001
+   git clone --branch "$TAG" --single-branch https://github.com/harlantwood/pr-skills.git ../aos-release
    ../aos-release/scripts/install.sh "$PWD" "$TAG"
    .aos/aos --version
    ```

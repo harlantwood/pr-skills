@@ -25,7 +25,7 @@ DOC_DEFAULTS = {
     "docAliases": dict({name: f"aos:starters/{name}.md" for name in STANDARD_ALIASES}, protocol="pr:protocol.md"),
 }
 
-REPO = "airstack/pr-skills"
+REPO = "harlantwood/pr-skills"
 
 
 def target(tag, series=None):
