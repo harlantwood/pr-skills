@@ -197,11 +197,11 @@ class Writer:
 
 
 def receive(channel):
-    try:
+    if sys.platform != "darwin":
         return channel.recv(1 << 20)
-    except ConnectionResetError:
-        # A macOS datagram pair reports a closed peer this way, after the queued packets.
-        return b""
+    from aos.core import darwin
+
+    return darwin.receive(channel)
 
 
 def consume():

@@ -689,6 +689,11 @@ class Release(unittest.TestCase):
                 ["scripts/python.sh"], env=env | overrides, capture_output=True, text=True
             )
 
+        def base(path):
+            # A macOS framework build reports its real path, not the link.
+            code = "import sys; print(sys._base_executable)"
+            return subprocess.check_output([path, "-I", "-S", "-c", code], text=True).strip()
+
         fallback = self.root / "python3"
         preferred = self.root / "python3.15"
         wrong = self.root / "wrong"
@@ -700,9 +705,9 @@ class Release(unittest.TestCase):
         self.assertIn("Python 3.15", missing.stderr)
         fallback.unlink()
         fallback.symlink_to(sys.executable)
-        self.assertEqual(resolve().stdout.strip(), str(fallback))
+        self.assertEqual(resolve().stdout.strip(), base(fallback))
         preferred.symlink_to(sys.executable)
-        self.assertEqual(resolve().stdout.strip(), str(preferred))
+        self.assertEqual(resolve().stdout.strip(), base(preferred))
         for value in ("python3", str(wrong), str(self.root / "missing")):
             bad = resolve(AOS_PYTHON=value)
             self.assertNotEqual(bad.returncode, 0)

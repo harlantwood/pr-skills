@@ -24,6 +24,40 @@ class Darwin(unittest.TestCase):
         self.assertEqual(ctypes.sizeof(self.darwin.Process), 136)
         self.assertEqual(ctypes.sizeof(self.darwin.Mount), 2168)
 
+    def test_dead_seat_process_is_gone(self):
+        import json
+
+        from aos.core import seats
+
+        child = subprocess.Popen(["/bin/sleep", "30"])
+        instance = json.dumps(["machine", claims.identity(child.pid)])
+        self.assertFalse(seats.gone(instance, "machine"))
+        child.kill()
+        child.wait()
+        self.assertTrue(seats.gone(instance, "machine"))
+
+    def test_boot_clock(self):
+        from aos.core import earlier
+
+        first = earlier.boot_clock()
+        self.assertGreater(first, 0)
+        self.assertGreaterEqual(earlier.boot_clock(), first)
+
+    def test_consumer_ends_when_the_close_report_is_lost(self):
+        import socket
+
+        parent, child = self.darwin.packets()
+        with child:
+            parent.send(b"one")
+            parent.send(b"two")
+            parent.close()
+            # Reading the pending error consumes the only report of the close.
+            child.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
+            code = ("import socket\nfrom aos.observe.store import receive\n"
+                    "with socket.socket(fileno=0) as c:\n    while p := receive(c): print(p.decode())")
+            result = subprocess.run([sys.executable, "-c", code], stdin=child, capture_output=True, text=True, timeout=10)
+        self.assertEqual((result.stdout, result.stderr), ("one\ntwo\n", ""))
+
     def test_boot_is_stable_across_processes(self):
         other = subprocess.check_output([sys.executable, "-c", "from aos.core.claims import BOOT; print(BOOT)"], text=True)
         self.assertRegex(claims.BOOT, r"\A[0-9A-F-]{36}\Z")

@@ -63,8 +63,9 @@ def process(pid):
 
 
 def started(pid):
+    """Microseconds since the epoch. Digits only, as `seats.gone` requires."""
     info = process(pid)
-    return f"{info.seconds}.{info.micros}"
+    return str(info.seconds * 1_000_000 + info.micros)
 
 
 def title(pid):
@@ -112,3 +113,24 @@ def packets():
         end.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, PACKET)
         end.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 * PACKET)
     return pair
+
+
+def receive(channel):
+    """The next packet, or nothing after the peer closed and the queue is empty.
+
+    macOS reports a closed peer to one call only. A reader that misses that report would block forever.
+    """
+    while True:
+        try:
+            channel.getpeername()
+            open_ = True
+        except OSError:
+            open_ = False
+        channel.settimeout(0.5 if open_ else 0)
+        try:
+            return channel.recv(PACKET)
+        except ConnectionResetError:
+            continue
+        except (TimeoutError, BlockingIOError):
+            if not open_:
+                return b""
