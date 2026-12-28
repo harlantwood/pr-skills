@@ -13,9 +13,14 @@ It denies a Bash command that would delete, by `rm`, `rmdir`, `unlink`, or `find
 - a glob that matches one of those (`/tmp/*`, `/tmp/claude-*/*`).
 A path below a session directory (`.../<session>/scratchpad/foo`) is allowed, and so is every other command.
 
-It reads each part of a command list (`;`, `&&`, `||`, `|`, newlines), skips wrappers (`sudo`, `command`, `env`,
-`xargs`, ...), follows `cd`, and reads the script of `bash -c` / `sh -c` / `eval`. Best effort: exotic shell
-syntax can get past it. It fails open: on any error it prints nothing and exits 0.
+It reads a command as the shell does, in one quote-aware pass: `'...'`, `"..."` and `$'...'` quotes, `\\`
+escapes, `\\`-newline line continuations, `#` comments (only at the start of a word, to the end of the line) and
+heredoc bodies. It reads each part of a command list (`;`, `&&`, `||`, `|`, newlines), skips shell keywords (`if`,
+`then`, `do`, `!`, `{`, ...) and wrappers (`sudo`, `command`, `env`, `xargs`, ...), follows `cd`, and reads the
+script of `bash -c` / `sh -c` / `eval`. It reads the uid written as `$UID`, `$EUID` or `$(id -u)`, and
+`${TMPDIR:-/tmp}`.
+Best effort: exotic shell syntax (such as a path held in a variable) can get past it. It fails open: on any error
+it prints nothing and exits 0.
 A denial is the PreToolUse JSON `permissionDecision: "deny"` on stdout, with exit 0.
 """
 
@@ -27,7 +32,6 @@ import json
 import os
 import posixpath
 import re
-import shlex
 import sys
 
 DELETERS = {"rm", "rmdir", "unlink"}
@@ -46,10 +50,20 @@ WRAPPERS = {
     "timeout": {"-s", "-k"},
     "xargs": {"-I", "-n", "-P", "-L", "-d", "-E", "-s", "-a"},
 }
+# Shell keywords that can come before a command: `if rm ...`, `then rm ...`, `{ rm ...; }`, `! rm ...`.
+KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{"}
+# The uid written as a variable or a command substitution: `$UID`, `${EUID}`, `$(id -u)`, `` `id -u` ``.
+UID_FORMS = re.compile(
+    r"\$\{E?UID\}|\$E?UID(?![A-Za-z0-9_])|\$\(\s*(?:/usr/bin/|/bin/)?id\s+-u\s*\)|`\s*(?:/usr/bin/|/bin/)?id\s+-u\s*`"
+)
+# `${TMPDIR:-x}`, `${TMPDIR-x}`, `${TMPDIR:=x}`, `${TMPDIR=x}`: TMPDIR when set, else x.
+TMPDIR_DEFAULT = re.compile(r"\$\{TMPDIR(:?)[-=]([^}]*)\}")
 GLOB_CHARS = re.compile(r"[*?\[]")
 ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+# A heredoc's delimiter: `<<EOF`, `<<-EOF`, `<< 'END-MSG'`, `<<"EOF"`, `<<\EOF`. Not the here-string `<<<`.
+HEREDOC = re.compile(r"<<(?!<)-?[ \t]*(?:'([^'\n]*)'|\"([^\"\n]*)\"|\\?([^\s;&|()<>'\"]+))")
 UID_DIR = re.compile(r"^claude-\d+$")
+OPERATORS = "();<>|&"
 MAX_DEPTH = 4  # nested `bash -c` levels read
 
 
@@ -68,9 +82,20 @@ def roots() -> list[str]:
     return list(dict.fromkeys(out))
 
 
+def uid() -> str:
+    return str(os.getuid()) if hasattr(os, "getuid") else "501"
+
+
 def expand(token: str) -> str:
     home = os.environ.get("HOME", "")
     tmpdir = os.environ.get("TMPDIR") or "/tmp"
+
+    def tmpdir_or(m: re.Match) -> str:
+        value = os.environ.get("TMPDIR")
+        is_set = bool(value) if m.group(1) else value is not None  # `:-` also takes the default when empty
+        return value if is_set and value is not None else m.group(2)
+
+    token = TMPDIR_DEFAULT.sub(tmpdir_or, token)
     token = re.sub(r"\$\{TMPDIR\}|\$TMPDIR(?![A-Za-z0-9_])", lambda _: tmpdir, token)
     token = re.sub(r"\$\{HOME\}|\$HOME(?![A-Za-z0-9_])", lambda _: home, token)
     if home and (token == "~" or token.startswith("~/")):
@@ -108,11 +133,10 @@ def protected(path: str) -> bool:
 def samples() -> list[str]:
     """Paths a glob is matched against when the real directories do not exist."""
     out = []
-    uid = f"claude-{os.getuid()}" if hasattr(os, "getuid") else "claude-501"
     for root in roots():
         parts = root.strip("/").split("/")
         out += ["/" + "/".join(parts[:i]) for i in range(len(parts) + 1)]
-        for name in dict.fromkeys([uid, "claude-0", "claude-501", "claude-1000"]):
+        for name in dict.fromkeys([f"claude-{uid()}", "claude-0", "claude-501", "claude-1000"]):
             base = f"{root}/{name}"
             out += [
                 base,
@@ -146,28 +170,150 @@ def hits(token: str, cwd: str | None) -> bool:
     return protected(path)
 
 
-def drop_heredocs(command: str) -> str:
-    """Heredoc bodies are data (a file or a commit message may quote `rm -rf /tmp/claude-501`)."""
-    lines, out, ends = command.split("\n"), [], []
-    for line in lines:
-        if ends:
-            if line.strip() == ends[0]:
-                ends.pop(0)
-            continue
-        out.append(line)
-        ends += [m.group(2) for m in HEREDOC.finditer(line)]
-    return "\n".join(out)
+def heredoc_at(command: str, i: int) -> str | None:
+    """The delimiter of a heredoc that starts at `command[i]`, or None."""
+    if i > 0 and command[i - 1] == "<":
+        return None
+    m = HEREDOC.match(command, i)
+    return next((g for g in m.groups() if g), None) if m else None
+
+
+def after_heredocs(command: str, start: int, delims: list[str]) -> int:
+    """Where the commands go on after the heredoc bodies that start at `start`.
+
+    A body is data (a file or a commit message may quote `rm -rf /tmp/claude-501`). A delimiter with no end line
+    (`$((1<<x))` is not a heredoc) skips nothing: the lines after it are read as commands.
+    """
+    pos = start
+    for delim in delims:
+        k = pos
+        while True:
+            end = command.find("\n", k)
+            line = command[k:] if end < 0 else command[k:end]
+            if line.strip() == delim:
+                pos = len(command) if end < 0 else end + 1
+                break
+            if end < 0:
+                return pos
+            k = end + 1
+    return pos
 
 
 def tokens(command: str) -> list[str]:
-    command = drop_heredocs(command).replace("`", " ; ")
-    lex = shlex.shlex(command, posix=True, punctuation_chars="();<>|&\n")
-    lex.whitespace = " \t\r"
-    lex.whitespace_split = True
-    try:
-        return list(lex)
-    except ValueError:  # unbalanced quotes: a rough split still sees a plain `rm -rf <path>`
-        return [t.strip("'\"") for t in command.split()]
+    """The words and operators of a command, read in one pass in the shell's order.
+
+    Quotes are removed. Outside single quotes, `\\`-newline is removed (a line continuation). Outside quotes, a
+    `#` at the start of a word starts a comment that ends at the newline (a `\\` in it escapes nothing), and a
+    newline ends a command. A heredoc body is skipped. A backtick ends a command, so its script is read too.
+    """
+    command = UID_FORMS.sub(lambda _: uid(), command)
+    out: list[str] = []
+    word: list[str] = []
+    in_word = False  # a word has begun: `''#x` is the word `#x`, not a comment
+    quote = ""  # "", "'", '"' or "$'"
+    delims: list[str] = []  # heredocs started on this line
+    dollar = -1  # the index of the last unquoted, unescaped `$`
+    i, n = 0, len(command)
+
+    def end_word() -> None:
+        nonlocal in_word
+        if in_word:
+            out.append("".join(word))
+        word.clear()
+        in_word = False
+
+    while i < n:
+        c = command[i]
+        nxt = command[i + 1] if i + 1 < n else ""
+        if quote == "'":
+            if c == "'":
+                quote = ""
+            else:
+                word.append(c)
+            i += 1
+            continue
+        if quote == "$'":
+            if c == "\\" and nxt:
+                word.append(nxt if nxt in "\\'\"" else c + nxt)
+                i += 2
+                continue
+            if c == "'":
+                quote = ""
+            else:
+                word.append(c)
+            i += 1
+            continue
+        if c == "\\":
+            if nxt == "\n":  # a line continuation, outside quotes or in double quotes
+                i += 2
+                continue
+            if quote == '"' and nxt not in ("$", "`", '"', "\\"):
+                word.append(c)
+                i += 1
+                continue
+            word.append(nxt)
+            in_word = True
+            i += 2
+            continue
+        if c == "\n":
+            if quote:
+                word.append(c)
+            else:
+                end_word()
+                out.append("\n")
+            i = after_heredocs(command, i + 1, delims)
+            delims = []
+            continue
+        if c == "<":
+            delim = heredoc_at(command, i)
+            if delim:
+                delims.append(delim)
+        if quote == '"':
+            if c == '"':
+                quote = ""
+            else:
+                word.append(c)
+            i += 1
+            continue
+        if c in " \t\r":
+            end_word()
+        elif c == "#" and not in_word and command[i - 1 : i] not in ("`", ")"):  # `$(date)#x` is one word
+            end = command.find("\n", i)
+            i = n if end < 0 else end
+            continue
+        elif c == "`":
+            end_word()
+            out.append(";")
+        elif c in OPERATORS:
+            end_word()
+            j = i + 1
+            while j < n and command[j] in OPERATORS:
+                if command[j] == "<":
+                    delim = heredoc_at(command, j)
+                    if delim:
+                        delims.append(delim)
+                j += 1
+            out.append(command[i:j])
+            i = j
+            continue
+        elif c == "'":
+            in_word = True
+            if dollar == i - 1 and word and word[-1] == "$":
+                word.pop()
+                quote = "$'"
+            else:
+                quote = "'"
+        elif c == '"':
+            in_word = True
+            quote = '"'
+        else:
+            word.append(c)
+            in_word = True
+            if c == "$":
+                dollar = i
+        i += 1
+    end_word()
+    return out
 
 
 def segments(toks: list[str]) -> list[list[str]]:
@@ -194,11 +340,11 @@ def segments(toks: list[str]) -> list[list[str]]:
 
 
 def unwrap(seg: list[str]) -> list[str]:
-    """Drop leading assignments and wrappers (`sudo`, `command`, `env`, ...) and their options."""
+    """Drop leading assignments, shell keywords and wrappers (`sudo`, `command`, `env`, ...) and their options."""
     i = 0
     while i < len(seg):
         word = seg[i]
-        if ASSIGN.match(word):
+        if ASSIGN.match(word) or word in KEYWORDS:
             i += 1
             continue
         name = posixpath.basename(word)
