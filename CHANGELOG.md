@@ -3,6 +3,14 @@
 What each release changes, newest first. [MIGRATION.md](MIGRATION.md) lists what you must do. The release page of a tag
 is its section here.
 
+## v0.10.31 — unreleased
+
+No repository change is required. Run `aos setup skills update` to get the changed skill.
+
+- **Lost changes in a merge resolution.** `aos read pr:review/delta.md` called a merge clean when its resolution showed no diff.
+  Git leaves no markers in a conflicted binary file, or in a file that one side deleted. It keeps one side. A resolution that
+  kept the same side dropped the other change without a trace. The check now lists every file that had a conflict.
+
 ## v0.10.30 — 2026-12-28
 
 No repository change is required. The skills did not change.
