@@ -24,7 +24,7 @@
 #
 # SAME OR READ, PER PATH. A hand edit is CLEAN when the PR's change to that
 # path over main after the resolution — `git diff <second parent> <merged>` —
-# has the same +/- lines as the change the reviewer signed off —
+# is the same, line for line, as the change the reviewer signed off —
 # `git diff <merge-base> <signoff head>`. Then the resolution put exactly
 # the reviewed hunks on top of main and nothing else. Anything else is READ:
 # one reader reads those hunks, from the file `--out` names, and no more than
@@ -165,6 +165,10 @@ MERGED_TREE="$(git rev-parse "$MERGED_SHA^{tree}")"
 PATHS="$(git diff -z --no-renames --name-only "$AUTO_TREE" "$MERGED_TREE" 2>/dev/null | nul_lines | LC_ALL=C sort -u)" \
   || instrument "cannot diff the replayed tree against the merged tree"
 no_newline_paths "$PATHS" "the hand edits"
+# And every conflict. For a binary file, or a file one side deleted, git leaves
+# one side in its tree with no markers; a resolution that keeps that side drops
+# the other's change and still matches the tree.
+PATHS="$(printf '%s\n' "$PATHS" "$CONFLICTS" | sed '/^$/d' | LC_ALL=C sort -u)"
 # -z: the merge's own sha is the first field, then its paths.
 CC="$(git diff-tree -z --cc --name-only "$MERGED_SHA" | nul_lines | tail -n +2 | LC_ALL=C sort -u)"
 EXTRA="$(LC_ALL=C comm -23 <(printf '%s\n' "$PATHS" | sed '/^$/d') <(printf '%s\n' "$CONFLICTS" | sed '/^$/d'))"
@@ -177,7 +181,15 @@ printf 'CC: %s\n' "$([ -n "$CC" ] && join "$CC" || echo none)"
 printf 'EXTRA: %s\n' "$([ -n "$EXTRA" ] && join "$EXTRA" || echo none)"
 
 # Per path: the reviewed hunks vs the hunks now sitting on main.
-hunks() { git diff --no-renames --unified=0 "$1" "$2" -- "$3" | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) '; }
+# Everything git prints counts, except blob ids, file names and line numbers.
+# Headers go by position, not by shape: deleting the SQL comment `-- x` prints
+# `--- x`. `--binary` gives a binary file a body to compare. The user's diff
+# tool and colors stay out: either one can leave both sides empty, and equal.
+DIFF=(git diff --no-ext-diff --no-color --no-renames)
+hunks() {
+  "${DIFF[@]}" --binary --unified=0 "$1" "$2" -- "$3" \
+    | awk '/^@@ / { body = 1; next } body || !/^(diff --git|index|---|\+\+\+) /'
+}
 READ=""; SAME=""; NPATH=0; NREAD=0
 [ -z "$OUT" ] || : > "$OUT" || instrument "cannot write $OUT"
 while IFS= read -r p; do
@@ -195,9 +207,9 @@ while IFS= read -r p; do
     if [ -n "$OUT" ]; then
       {
         printf '### %s\n\n## reviewed: %s..%s (merge-base..signoff head)\n' "$p" "$(short "$MB")" "$(short "$P1")"
-        git diff --no-renames "$MB" "$P1" -- "$p"
+        "${DIFF[@]}" "$MB" "$P1" -- "$p"
         printf '\n## over main: %s..%s (second parent..merged head)\n' "$(short "$P2")" "$(short "$MERGED_SHA")"
-        git diff --no-renames "$P2" "$MERGED_SHA" -- "$p"
+        "${DIFF[@]}" "$P2" "$MERGED_SHA" -- "$p"
         printf '\n'
       } >> "$OUT"
     fi
