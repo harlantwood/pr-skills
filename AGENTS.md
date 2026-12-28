@@ -1,43 +1,18 @@
-# AGENTS.md
+# pr-skills for agents
 
-This repo is the upstream source of the pr-* agent skills: a fleet of AI agents that takes GitHub issues through
-implement, review and merge. Other repos install the skills; this repo does not run them on itself.
+This repository publishes the pr-* skills and the AOS command line tool. Other repositories install and run them.
 
-## Install the skills into another repo
+## Install or update a consumer
 
-Follow `.agents/skills/pr-protocol/references/install.md`. The short form is in `README.md`. Install and update
-only from a `v*` tag, never from `main`. The update tool copies only `.agents/skills/`. This file does not go to
-the target repo, and the `AGENTS.md` the skills cite is the target repo's own.
+Start with the [README](README.md). Follow the [install guide](guides/install.md) for the full procedure
+and the [upgrade index](migrations/README.md) for required transitions.
+Install and update only from a released `v*` tag. Never install from `main`.
 
-## Develop in this repo
+A release puts the skills under `.agents/skills/`, settings under `.aos/config/` and a launcher at `.aos/aos`.
+The runtime and all state are outside the repository, in `~/.airstack/aos/`. This file stays upstream.
 
-- **Layout.** `.agents/skills/pr-protocol/` holds the shared scripts, references and all tests. Each other
-  `.agents/skills/pr-*/` is one role's skill.
-- **Do not run the fleet here.** This repo has no `.aos-pr-skills.env`, no policy docs and no fleet labels. Do
-  not run `pr-work-on-issue`, the board, or `pr-merge-land.sh` against this repo. Fix bugs as ordinary code
-  changes on a branch.
-- **Tests** (as CI runs them):
-  `uv run --no-project --python 3.13 --with pytest --with pytest-xdist python -m pytest -q -n auto -p no:cacheprovider -m "not consumer" .agents/skills/pr-*/tests`.
-  Tests marked `consumer` check a target repo's docs, so they are skipped here.
-- **Lint:** `uvx ruff check .agents && uvx ruff format --check .agents` (`ruff.toml`: 120 columns, quotes kept).
-- **Every behavior change gets a test** that fails without the change. Script tests drive the real script with
-  fakes for `gh` and its helpers (for example `tests/merge_land_harness.py`). Extend those fakes; do not mock
-  inside the script.
-- **Rigor.** `.agents/skills/pr-protocol/references/rigor.md` applies to work in this repo too: evidence levels,
-  root causes, tests that fail when behavior breaks, idempotent scripts, and lessons encoded as checks, not text.
-- **Scripts decide by exit code, never by matching text:** 0 goes on, 1 is STOP or a refusal, 2 is INSTRUMENT
-  (a broken read). Keep that contract when you add a branch.
-- **Paths in a skill's docs resolve from that skill's directory.** `tests/test_skill_paths.py` checks this.
-- **Doc style:** short sentences, one idea each, close to ASD-STE100. Name the issue a rule comes from (`#38`).
-- **Keep docs and code in step.** A change to a script's output line or flag updates every doc that cites it
-  (`grep -rn` the line across `.agents`).
+## Change pr-skills itself
 
-## Release
-
-1. Merge the PR to `main` after its CI passes.
-2. On `main`, tag with an annotated tag: `git tag -a vX.Y.Z -m "vX.Y.Z: <one-line summary> (#<issues>)"`, and
-   push the tag. There is no version file and no changelog: the tag message is the release note.
-   `.github/workflows/release.yml` then makes the GitHub release page: the tag message, the commits since the
-   previous `v*` tag (`.github/scripts/release-notes.sh`), and a compare link. Check that the page exists.
-3. Tags never move. A fix after a tag is a new patch version.
-4. A target repo moves to the new tag with `aos-skills-update.py --tag vX.Y.Z`.
+Read [Development](docs/DEVELOPMENT.md) before editing, testing, reviewing or releasing here.
+Do not run the fleet against this repository. Use `scripts/test.sh` for tests.
+Get explicit user approval before any live harness test or review through a different provider.

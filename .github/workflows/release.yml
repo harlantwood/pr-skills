@@ -1,13 +1,15 @@
 name: release
 
-# A pushed v* tag gets a GitHub release page. The tag message is the release
-# note (AGENTS.md); the page adds the commits since the previous v* tag.
+# A pushed v* tag gets a GitHub release page. The tag's CHANGELOG.md section is the
+# release note (docs/DEVELOPMENT.md, #88); the page adds the commits since the previous v* tag.
+# The job fails when the tag has no CHANGELOG.md section.
 on:
   push:
     tags: ['v*']
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   release:
@@ -19,7 +21,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Fetch the annotated tags
-        # checkout can leave the pushed tag lightweight; the notes need its message.
+        # checkout can leave the pushed tag lightweight; the notes check it is annotated.
         run: git fetch --force --tags origin
       - name: Create the release
         env:
@@ -27,8 +29,18 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           .github/scripts/release-notes.sh "$TAG" "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/notes.md"
+          flags=()
+          if [[ "$TAG" == *-rc.* ]]; then flags+=(--prerelease --latest=false); fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
           else
-            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
           fi
+
+      - name: Ensure the release label exists for upstream reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh label create "$TAG" --color 315B92 --description "Reported on $TAG" ||
+            gh api "repos/$GITHUB_REPOSITORY/labels/$TAG" --silent
