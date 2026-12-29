@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -150,6 +151,9 @@ class Transport(unittest.TestCase):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             url = f"http://127.0.0.1:{sock.getsockname()[1]}/mcp"
+            if sys.platform == "darwin":
+                # macOS drops a connection to a bound port that does not listen. It refuses a port without a socket.
+                sock.close()
             with self.assertRaisesRegex(T3Error, errors.SERVER_DOWN):
                 mcp.exchange(url, time.monotonic()+2, data={}, send=True)
 
