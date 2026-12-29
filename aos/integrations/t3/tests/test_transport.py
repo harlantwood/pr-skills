@@ -125,8 +125,9 @@ class Transport(unittest.TestCase):
         with self.assertRaises(mcp.ToolError):
             self.client.thread_status("target", 1)
         del s.answer
-        s.delay = .15
-        self.assertEqual(self.client.thread_list("project", .24), [1])
+        # One page fits the limit and two never do. The slack lets a slow machine read the first page.
+        s.delay = .5
+        self.assertEqual(self.client.thread_list("project", .95), [1])
 
     def test_numeric_page_offsets(self):
         self.enable()
