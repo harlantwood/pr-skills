@@ -36,7 +36,7 @@ class CoordinationCase(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, AIRSTACK_AOS_HOME=tmp + "/home"))
         projects.register(self.cwd, "dev", "test")
         self.layers = fake_layers(self.cwd)
-        self.layers["machine"].update(counter_ms=10, request=3, lease=10)
+        self.layers["machine"].update(counter_ms=10, request=8, lease=10)
         self.host = Host(self.layers)
         self.addCleanup(self.close, self.host)
         retry_fixture_writes(self.host.store)

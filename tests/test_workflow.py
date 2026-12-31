@@ -27,7 +27,7 @@ class Workflow(unittest.TestCase):
         repo(self.repo)
         projects.register(self.repo, "dev", "test")
         layers = fake_layers(self.repo)
-        layers["machine"].update(request=3, lease=10)
+        layers["machine"].update(request=8, lease=10)
         self.host = Host(layers)
         self.addCleanup(self.close)
         retry_fixture_writes(self.host.store)
