@@ -5,7 +5,7 @@ This guide is for work on this repository. To use pr-skills in your own reposito
 
 ## Set up
 
-You need Linux, Git and Python 3.15. The code uses the standard library only, so there is nothing to install.
+You need Linux or macOS, Git and Python 3.15. The code uses the standard library only, so there is nothing to install.
 `gh`, `t3` and `test-broker` are optional. The tests use stand-ins for them.
 
 ```sh
@@ -69,6 +69,10 @@ scripts/rehearse.sh                       # install, upgrade and roll back in a 
 CI runs the full suite for each PR and each push to `main`. For a change to `docs/`, root Markdown files or `LICENSE` alone, it
 runs the documentation tests.
 
+The [macOS workflow](../.github/workflows/macos.yml) runs the full suite each Monday and on request, not for each PR. GitHub
+often has no Mac runner free. For a change to process, socket, clock or shell code, test on a Mac before you merge, or run
+`gh workflow run macos.yml --ref <branch>`.
+
 ### Load tests
 
 ```sh
@@ -121,7 +125,8 @@ A pushed `v*` tag publishes a release. Nothing else does. A merge to `main` neve
    A fix needs a new patch version. Within a series, keep the state schema, settings and commands that installed
    skills use compatible in both directions. Say in each changelog section whether a repository change is needed.
 3. For a breaking change, add `migrations/vX.Y.0/README.md`. Rehearse it on a temporary repository, including the rollback.
-4. Run `scripts/test.sh` and `scripts/rehearse.sh` on the release commit.
+4. Run `scripts/test.sh` and `scripts/rehearse.sh` on the release commit, on Linux and on a Mac. A green run of the macOS
+   workflow on that commit counts for the Mac.
 5. Replace `unreleased` with the date. Merge this change and wait for CI.
 6. Create an annotated tag on the merge commit and push only that tag:
 

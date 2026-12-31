@@ -20,7 +20,7 @@ AOS keeps its data in one private directory, `~/.airstack/aos` by default.
     workspaces/               seat notes, when memory is on
 ```
 
-- Use a local Linux filesystem. AOS refuses network mounts and directories inside a Git checkout.
+- Use a local filesystem. AOS refuses network mounts and directories inside a Git checkout.
 - Keep the directory private (mode `0700`). AOS refuses unsafe links and permissions.
 - Each project reserves 256 MiB, so that it can recover when the disk is full.
 - Never delete `state.sqlite-wal` or `state.sqlite-shm`. They hold live data.

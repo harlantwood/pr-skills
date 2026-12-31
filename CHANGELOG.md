@@ -3,6 +3,13 @@
 What each release changes, newest first. [MIGRATION.md](MIGRATION.md) lists what you must do. The release page of a tag
 is its section here.
 
+## v0.10.3002 — unreleased
+
+No repository change is required. The skills did not change.
+
+- **macOS.** AOS runs on macOS. It stopped at import before, because it read process, mount and boot facts from Linux's
+  `/proc`. Linux works as before.
+
 ## v0.10.3001 — 2026-12-28
 
 The first release of this fork on the 0.10 design. It is Airstack v0.10.30 plus the changes below.

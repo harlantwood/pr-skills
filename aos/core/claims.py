@@ -1,13 +1,20 @@
 """A lease expiry fences a worker. Only stronger evidence proves death."""
 
 import os
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
 from .store import Failure
 
-BOOT = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+if sys.platform == "darwin":
+    from . import darwin
+
+    BOOT = darwin.boot()
+else:
+    darwin = None
+    BOOT = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
 
 
 def start_ticks(path):
@@ -16,6 +23,8 @@ def start_ticks(path):
 
 def identity(pid=None):
     pid = pid or os.getpid()
+    if darwin:
+        return f"{BOOT}/darwin/{pid}/{darwin.started(pid)}"
     path = Path("/proc") / str(pid)
     ticks = start_ticks(path)
     namespace = os.readlink(path / "ns/pid")
@@ -26,6 +35,13 @@ def gone(sender):
     boot, namespace, pid, ticks = sender.split("/")
     if boot != BOOT:
         return True
+    if darwin:
+        try:
+            return darwin.started(int(pid)) != ticks
+        except ProcessLookupError:
+            return True
+        except OSError:
+            return False
     try:
         if os.readlink("/proc/self/ns/pid") != namespace:
             return False

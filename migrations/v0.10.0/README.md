@@ -12,7 +12,7 @@ archive its state, install 0.10 and start fresh sessions.
 - The **v0.9.0-rc.\*** candidates are abandoned. Never install one. They have no upgrade path.
 - **Nothing is imported.** 0.10 starts with empty state. GitHub issues, PRs and repository files keep the lasting
   record. You assign the open work again after the switch.
-- Install only from a published `v0.10.*` tag. You need Linux, Git, Python 3.15 and `gh`, signed in to each GitHub
+- Install only from a published `v0.10.*` tag. You need Linux or macOS, Git, Python 3.15 and `gh`, signed in to each GitHub
   account that the fleet uses.
 - Run every command in the primary checkout, in one shell, unless a step says otherwise.
 - The examples use the project ID `acme`, the repository `example/app` and the machine alias `studio`. Use your own values.

@@ -22,6 +22,8 @@ if [ -z "$direct${CI:-}${TEST_BROKER_OFF:-}" ] && command -v test-broker >/dev/n
     exec test-broker run "$suite" "$@" -- ./scripts/test.sh --direct "$suite" "$@"
 fi
 unset TEST_BROKER_CPUS TEST_BROKER_LEASE TEST_BROKER_RESULT_FILE
+# macOS links its temporary folder. AOS refuses a state directory behind a link.
+if [ -n "${TMPDIR:-}" ]; then TMPDIR=$(cd "$TMPDIR" && pwd -P) && export TMPDIR; fi
 . ./scripts/space.sh
 require_space "$HOME" "${TMPDIR:-/tmp}"
 python=$(./scripts/python.sh)

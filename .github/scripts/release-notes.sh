@@ -11,7 +11,8 @@ repo="${2:-${GITHUB_REPOSITORY:-}}"
 [ "$(git cat-file -t "refs/tags/$tag" 2>/dev/null)" = "tag" ] || { echo "release-notes: $tag is not an annotated tag" >&2; exit 1; }
 stable=()
 case "$tag" in *-*) ;; *) stable=(--exclude '*-*') ;; esac
-prev="$(git describe --tags --abbrev=0 --match 'v*' "${stable[@]}" "$tag^" 2>/dev/null || true)"
+# Bash 3.2 on macOS calls an empty array unbound.
+prev="$(git describe --tags --abbrev=0 --match 'v*' ${stable[@]+"${stable[@]}"} "$tag^" 2>/dev/null || true)"
 
 changelog="$(git show "$tag:CHANGELOG.md" 2>/dev/null)" || { echo "release-notes: $tag has no CHANGELOG.md" >&2; exit 1; }
 # The section runs from its `## <tag>` heading (alone, or followed by a space and a date) to the next `## ` heading.

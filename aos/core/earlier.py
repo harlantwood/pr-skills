@@ -14,7 +14,8 @@ MARGIN = 10
 
 def boot_clock():
     """Seconds since boot, also through suspend. A correction of the wall clock never moves it."""
-    return time.clock_gettime(time.CLOCK_BOOTTIME)
+    # macOS has no CLOCK_BOOTTIME. Its CLOCK_MONOTONIC also counts through sleep.
+    return time.clock_gettime(getattr(time, "CLOCK_BOOTTIME", time.CLOCK_MONOTONIC))
 
 
 def start(key):

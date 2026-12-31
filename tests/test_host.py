@@ -294,6 +294,8 @@ print(len(loaded), *sorted(loaded))
         ):
             with self.subTest(command=command):
                 modules = run(command)
+                if sys.platform == "darwin" and command != "hook":
+                    budget += 10  # aos.core.darwin, ctypes and what they import
                 self.assertLessEqual(int(modules.split()[0]), budget, modules)
 
     def test_health_only_checks_constructed_adapters_and_bounds_each(self):

@@ -2,6 +2,7 @@ name: ci
 # Every pull request and every push to main runs the offline suite.
 # A change to documentation alone runs only the documentation tests. The required check is "tests" in both cases.
 # This workflow never creates a tag or a release. See release.yml.
+# The macOS suite is in macos.yml.
 on:
   pull_request:
   push:
