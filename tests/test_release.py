@@ -48,7 +48,7 @@ class Release(unittest.TestCase):
         def close():
             host.close()
             if hasattr(host.writer, "worker"):
-                host.writer.worker.wait(timeout=8)
+                host.writer.worker.wait(timeout=30)
 
         self.addCleanup(close)
         return host

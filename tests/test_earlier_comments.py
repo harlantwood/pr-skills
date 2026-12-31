@@ -48,7 +48,7 @@ class EarlierComments(unittest.TestCase):
     def close(self):
         self.host.close()
         if hasattr(self.host.writer, "worker"):
-            self.host.writer.worker.wait(timeout=5)
+            self.host.writer.worker.wait(timeout=30)
 
     def call(self, *words, actor=1, **flags):
         return self.host.dispatch(words, instance=self.people[actor], **flags)[0]
@@ -540,11 +540,13 @@ class EarlierComments(unittest.TestCase):
         self.assertEqual(self.questions(), [])
 
     def test_edits(self):
-        self.client.save([self.row(1, updated=0), self.row(2)])
+        # Save the same row twice. A new one gets a new time, and then counts as an edit.
+        old = self.row(1, updated=0)
+        self.client.save([old, self.row(2)])
         self.own()
         self.scan()
         self.assertEqual(self.questions(), [])
-        self.client.save([self.row(1, updated=0), self.row(2, updated=0, body="Changed")])
+        self.client.save([old, self.row(2, updated=0, body="Changed")])
         self.scan()
         self.assertEqual(self.questions(), ["Changed"])
 

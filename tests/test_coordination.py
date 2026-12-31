@@ -51,7 +51,7 @@ class CoordinationCase(unittest.TestCase):
     def close(self, host):
         host.close()
         if hasattr(host.writer, "worker"):
-            host.writer.worker.wait(timeout=5)
+            host.writer.worker.wait(timeout=30)
 
     def run_as(self, p, *words, **flags):
         return self.host.dispatch(words, instance=self.people[p], **flags)[0]

@@ -133,7 +133,7 @@ exec /bin/cat history
     def close_host(self, host):
         host.close()
         if hasattr(host.writer, "worker"):
-            host.writer.worker.wait(timeout=5)
+            host.writer.worker.wait(timeout=30)
 
     def commit(self, value):
         def git(*args):

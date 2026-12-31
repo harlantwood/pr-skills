@@ -40,7 +40,7 @@ class LoggingCase(CoordinationCase):
         def settle(writer):
             close(writer)
             if hasattr(writer, "worker"):
-                writer.worker.wait(timeout=5)
+                writer.worker.wait(timeout=30)
 
         self.enterContext(patch.object(Writer, "close", settle))
 

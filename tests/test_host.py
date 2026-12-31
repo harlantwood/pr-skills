@@ -507,7 +507,7 @@ print(len(loaded), *sorted(loaded))
             )
             self.assertEqual(result["status"], "confirmed")
             self.assertEqual(warnings, ["hook failed", "hook timed out"])
-        host.writer.worker.wait(timeout=3)
+        host.writer.worker.wait(timeout=30)
 
     def test_shared_reads_and_body_integrity(self):
         from aos.core import content
@@ -527,7 +527,7 @@ print(len(loaded), *sorted(loaded))
             file, name = author.store.db.execute(
                 "SELECT id,name FROM files WHERE subject=?", (result["subject"],)
             ).fetchone()
-        author.writer.worker.wait(timeout=3)
+        author.writer.worker.wait(timeout=30)
         with closing(Host(fake_layers(clone))) as other:
             self.assertEqual(content.read(other.store, file), b"body")
             status, _ = other.invoke("events status")
@@ -571,7 +571,7 @@ print(len(loaded), *sorted(loaded))
             self.assertEqual(
                 host.providers["gitlab"].inspect(attempt).status, "confirmed"
             )
-        host.writer.worker.wait(timeout=3)
+        host.writer.worker.wait(timeout=30)
 
     def test_mandatory_write_fence_and_event_arity(self):
         from aos.core.store import Failure

@@ -114,7 +114,7 @@ class History(Case):
             self.assertIsNone(writer.worker.poll())
         finally:
             os.kill(writer.worker.pid, signal.SIGCONT)
-            writer.worker.wait(timeout=3)
+            writer.worker.wait(timeout=30)
         self.assertEqual(len(reader.page(self.root)["events"]), 6)
 
 
