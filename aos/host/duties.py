@@ -4,6 +4,7 @@ import aos
 import json
 import os
 import fcntl
+import stat
 import subprocess
 import sys
 import time
@@ -15,7 +16,8 @@ from aos import release_fds
 from .registry import build
 from .catalog import RUNTIME_SECTIONS
 lazy from aos.adapters.harness import worker_environment
-lazy from aos.core import claims, waits, retention, polling, sync as state_sync
+lazy from aos.core import claims, waits, retention, polling, router, sync as state_sync
+lazy from aos.core import fallback
 from aos.core.store import Store, Failure
 from aos.observe.store import Writer
 lazy from . import poll, projects, sync, actions, reach
@@ -43,6 +45,10 @@ def run(spec):
                 reach.deliver(store, layers, sender=())
 
 
+# Longer than all attempts to shrink the log, with time for slow disks.
+CHECKPOINT_LEASE = 30
+
+
 def checkpoint_due(store, seconds):
     """Only a checkpoint job writes or touches the main file, so its age is the shared schedule."""
     try:
@@ -52,10 +58,10 @@ def checkpoint_due(store, seconds):
         return False
 
 
-def checkpoint(store, project, seconds, duration):
+def checkpoint(store, project, seconds):
     if not checkpoint_due(store, seconds):
         return
-    lease = store.write(lambda tx: claims.acquire(tx, "checkpoint", project, claims.identity(), duration))
+    lease = store.write(lambda tx: claims.acquire(tx, "checkpoint", project, claims.identity(), CHECKPOINT_LEASE))
     if not lease:
         return
     try:
@@ -65,7 +71,12 @@ def checkpoint(store, project, seconds, duration):
             # A reader can block all progress. The next attempt still waits its turn.
             os.utime(store.path)
     finally:
-        store.write(lambda tx: lease.renew(tx.db, 0))
+        try:
+            store.write(lambda tx: lease.renew(tx.db, 0))
+        except Failure as exc:
+            # An expired lease is already free. The rest of the turn must still run.
+            if exc.code != "FENCED":
+                raise
 
 
 def work(store, layers, project):
@@ -75,9 +86,15 @@ def work(store, layers, project):
         reach.refresh(store, layers.providers[layers.providers.slots["harness"]],
                       layers["machine"]["listener_grace"], force=layers["force"], started_at=layers.get("duty_started"))
         return
+    if key == "fallback":
+        from aos.integrations.t3 import fallback as carrier
+
+        fallback.run(store, layers["alias"], carrier, store.root.parents[1] / "t3", 
+                     layers["runtime"].get("t3", {}).get("mcp", "auto"))
+        return
     if key == "sweep":
         # A sweep comes first in a turn. Rare writes without a wait would never reach the checkpoint.
-        checkpoint(store, project, layers["machine"]["checkpoint_seconds"], duration)
+        checkpoint(store, project, layers["machine"]["checkpoint_seconds"])
         retention.sweep(store, layers["machine"])
         memory = layers["runtime"].get("memory", {})
         if memory.get("enabled"):
@@ -85,7 +102,7 @@ def work(store, layers, project):
             sweep(store.root, store.db, store.machine_id, memory["retention_days"], store=store)
         return
     if key is None:
-        checkpoint(store, project, layers["machine"]["checkpoint_seconds"], duration)
+        checkpoint(store, project, layers["machine"]["checkpoint_seconds"])
         return
     adapter = layers.providers[layers["provider"]]
     if layers.get("inspection"):
@@ -100,7 +117,7 @@ def work(store, layers, project):
         poll.batch(store, key, adapter, duration, layers["interval"])
         return
     if store.db.execute("SELECT 1 FROM feeds WHERE id=?", (key,)).fetchone():
-        poll.refresh(store, key, adapter, duration, layers["interval"])
+        poll.scan(store, key, adapter, duration, layers["interval"])
         return
     token = poll.claim(store, key, duration)
     if token:
@@ -114,12 +131,22 @@ def work(store, layers, project):
         )
 
 
+# How often the waits of a project look for work in all seats, threads and feeds.
+SCAN_SECONDS = 5
+
+
+def own_file(found):
+    """Something else can change the time of any other file, and so stop or repeat the scans."""
+    return stat.S_ISREG(found.st_mode) and found.st_nlink == 1 and found.st_uid == os.geteuid()
+
+
 class Duties:
     def __init__(self, host, sources=(), *, slots=2):
         self.host = host
         self.sources = dict(sources)
         self.queue = deque(self.sources)
         self.checkpoint_at = 0
+        self.scan_at = 0
         self.slots = slots
         self.active = {}
         self.batch = None
@@ -127,32 +154,97 @@ class Duties:
         self.prefer_inspection = True
 
     def reap(self):
+        """Forget finished workers. Return whether there was one."""
+        finished = False
         for key, (child, end) in list(self.active.items()):
             if child.poll() is not None:
                 del self.active[key]
+                finished = True
                 if self.batch == key:
                     self.batch = None
             elif time.monotonic() >= end:
                 child.kill()
+        return finished
+
+    def tick(self):
+        """One turn of a wait. The scans read many rows, so all waits share one schedule for them.
+
+        The schedule is the time of a file and has no owner. If the wait that took a turn dies, any
+        other wait takes the next one. A scan that finds work opens the schedule again.
+        """
+        # A finished worker can leave more work, for example the next page of a source.
+        scan = self.reap() or self.scan_due()
+        shared = scan and self.schedule_scan(None)
+        more = self.turn(scan=scan, reap=False)
+        if not scan:
+            return
+        if more:
+            self.schedule_scan((0, 0))
+        # A wait without a free slot leaves the open schedule to the others until a worker ends.
+        # Without a usable file, each wait keeps its own schedule.
+        rest = not shared or len(self.active) >= self.slots
+        self.scan_at = time.monotonic() + SCAN_SECONDS if rest else 0
+
+    @property
+    def scan_path(self):
+        return self.host.store.root / "state/duty.scan"
+
+    def scan_due(self):
+        if time.monotonic() < self.scan_at:
+            return False
+        try:
+            found = self.scan_path.lstat()
+        except OSError:
+            return True
+        return not own_file(found) or not 0 <= time.time() - found.st_mtime < SCAN_SECONDS
+
+    def schedule_scan(self, times):
+        """Set the file time. Return whether the file is usable. A wait must never block here."""
+        try:
+            handle = os.open(self.scan_path, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+        except OSError:
+            return False
+        try:
+            if not own_file(os.fstat(handle)):
+                return False
+            os.utime(handle, times)
+            return True
+        except OSError:
+            return False
+        finally:
+            os.close(handle)
 
     def threads_due(self, *, force=False):
         host = self.host
         harness = host.providers[host.providers.slots["harness"]]
-        return reach.due(host.store.db, harness, host.layers["machine"]["listener_grace"], force=force)
+        return reach.due(host.store.db, harness, host.layers["machine"]["listener_grace"], host.store.machine_id,
+                         force=force)
 
     def checkpoint_due(self):
         seconds = self.host.layers["machine"].get("checkpoint_seconds")
         return (seconds is not None and time.monotonic() >= self.checkpoint_at
                 and checkpoint_due(self.host.store, seconds))
 
-    def turn(self, *, foreground=False):
-        self.reap()
+    def turn(self, *, foreground=False, scan=True, reap=True):
+        """Do the due work. Return whether a scan can find more work at once."""
+        if reap:
+            self.reap()
+        more = False
         host = self.host
         if not self.helper or self.helper.poll() is not None:
             self.helper = sync.ensure(host.store, host.providers, host.policy)
-        if grace := host.layers["machine"].get("listener_grace"):
+        grace = host.layers["machine"].get("listener_grace")
+        # One check of the machine directory for each scan.
+        serving = bool(scan and grace) and claims.serving(host.store.machine_id)
+        if grace:
             try:
-                waits.duties(host.store, grace, foreground=foreground)
+                if scan:
+                    changes = host.store.db.total_changes
+                    waits.duties(host.store, grace, foreground=foreground, serving=serving)
+                    more = host.store.db.total_changes != changes
+                else:
+                    # Each turn sends one page of a board notice. Recipients must not wait for a scan.
+                    router.deliver_directives(host.store)
                 if host.store.wake_targets:
                     reach.deliver(host.store, host.layers)
             except Failure as exc:
@@ -160,7 +252,7 @@ class Duties:
                 if exc.code not in ("STATE_BUSY", "BUDGET", "STORAGE", "STATE_FULL"):
                     raise
         if len(self.active) >= self.slots:
-            return
+            return True
         inspection = None
         due_action = host.store.db.execute(
             """SELECT a.id,a.provider FROM actions a JOIN attempts t ON a.id=t.operation
@@ -191,7 +283,9 @@ class Duties:
             self.checkpoint_at = (
                 time.monotonic() + host.layers["machine"]["checkpoint_seconds"]
             )
-        elif grace and "threads" not in self.active and self.threads_due():
+        elif serving and "fallback" not in self.active and fallback.due(host.store):
+            key = "fallback"
+        elif scan and grace and "threads" not in self.active and self.threads_due():
             key = "threads"
         elif self.queue:
             self.prefer_inspection = True
@@ -206,9 +300,11 @@ class Duties:
                     (key, time.time(), bool(polling.limited(host.store.root))),
                 ).fetchone()
             ):
-                return
+                return more
         else:
             self.prefer_inspection = True
+            if not scan:
+                return
             due = host.store.db.execute(
                 f"""SELECT s.id,f.spec,{polling.BATCHABLE} FROM feeds f JOIN sources s ON s.id=f.id
                 WHERE s.due<=? AND NOT EXISTS (SELECT 1 FROM leases WHERE kind='poll'
@@ -236,9 +332,10 @@ class Duties:
                     self.sources[key] = provider
                     break
             else:
-                return
+                return more
             due.close()
         self.launch(key, inspection)
+        return True
 
     def launch(self, key, inspection=None, *, force=False):
         host = self.host
@@ -248,6 +345,7 @@ class Duties:
             identity=host.store.identity,
             machine=host.layers["machine"],
             machine_id=host.store.machine_id,
+            alias=host.layers.get("alias", ""),
             project=dict(
                 id=host.store.project,
                 **{
@@ -308,6 +406,10 @@ class Duties:
             budget = 300
         elif key == "threads":
             budget = reach.BATCH_SECONDS + 1
+        elif key == "fallback":
+            budget = fallback.BATCH_SECONDS + 1
+        elif key is None:
+            budget = max(budget, CHECKPOINT_LEASE)
         # An inspection or poll may commit a notice before waking its recipient.
         if "wake_verify_seconds" in spec["runtime"]:
             budget += 5 + spec["runtime"]["wake_verify_seconds"]
@@ -319,7 +421,7 @@ class Duties:
             seat,
             seen,
             deadline,
-            self.turn,
+            self.tick,
             self.host.layers["machine"]["counter_ms"] / 1000,
             **options,
         )
@@ -330,7 +432,7 @@ if __name__ == "__main__":
     if context := spec.pop("trace", None):
         from aos.observe.log import worker
         key = spec["key"]
-        kind = {None: "checkpoint", "threads": "threads", "sweep": "sweep"}.get(
+        kind = {None: "checkpoint", "threads": "threads", "fallback": "fallback", "sweep": "sweep"}.get(
             key, "inspect" if spec["inspection"] else "poll"
         )
         worker(context, "duty." + kind, run, spec)

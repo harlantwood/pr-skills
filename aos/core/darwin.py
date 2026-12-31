@@ -5,9 +5,10 @@ import errno
 import fcntl
 import os
 import platform
-import socket
 import struct
 from pathlib import Path
+
+lazy import socket
 
 LIBC = ctypes.CDLL(None, use_errno=True)
 CTL_KERN, KERN_PROCARGS2 = 1, 49

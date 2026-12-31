@@ -12,6 +12,7 @@ from aos.arguments import argument_parser
 lazy from aos.core import mail, claims, views, topics as resources
 from aos.core.store import Failure, uid
 lazy from aos.core.board import Scope
+lazy from aos.observe import settings as configuration
 from aos.sdk import Request, Publication, Destination, ResultPlan
 
 
@@ -19,6 +20,7 @@ from aos.sdk import Request, Publication, Destination, ResultPlan
 class Arguments(Request):
     event: tuple = ()
     dispatch: dict | None = None
+    config: dict | None = None
     query: str = ""
     params: tuple = ()
     sources: tuple = ()
@@ -26,7 +28,7 @@ class Arguments(Request):
     steering: dict | None = None
 
 
-def protocol_parts(role, configured, checkout, *, legacy=True):
+def role_roots(role, configured, checkout):
     from aos import VERSION
 
     roots = [checkout / ".agents/skills"] if checkout else []
@@ -51,6 +53,11 @@ def protocol_parts(role, configured, checkout, *, legacy=True):
             "USAGE",
             message=f"Unknown role {role}. Known roles: {', '.join(sorted(known))}",
         )
+    return roots
+
+
+def protocol_parts(role, configured, checkout, *, legacy=True):
+    roots = role_roots(role, configured, checkout)
     texts = []
     if legacy and checkout:
         from aos.host.skills import destination
@@ -85,6 +92,9 @@ def protocol(role, configured=(), checkout=None):
 def role_protocol(role, roles, checkout, readings, delegated=None):
     import aos
 
+    if aos.remote and aos.remote.call["path"] in ("seat start", "seat protocol"):
+        role_roots(role, roles, checkout)
+        return aos.remote.role(role)
     facts = None
     settings, sources, runtime = (readings or {}).get("*", ({}, {}, {}))
     active = "inject" in settings.get("*", {}).get("startup", {})
@@ -141,10 +151,13 @@ def prepare(path, opts, request, snapshot, layers, seat):
     lane = getattr(opts, "lane", None) or ""
     if path == "seat takeover":
         from aos.core.seats import snapshot as capture
-        return replace(request, dispatch=capture(layers, snapshot.role_for_alias(opts.alias)))
+        role = snapshot.role_for_alias(opts.alias)
+        return replace(request, dispatch=capture(layers, role),
+                       config=configuration.describe(layers, role, start=False))
     if path == "seat start":
         from aos.core.seats import snapshot as capture
-        request = replace(request, dispatch=capture(layers, opts.role, opts.return_to))
+        request = replace(request, dispatch=capture(layers, opts.role, opts.return_to),
+                          config=configuration.describe(layers, opts.role, request.steering))
         if opts.assignment:
             board, lane = snapshot.assignment_scope(opts.assignment, board, opts.role)
         return replace(
@@ -263,6 +276,9 @@ def prepare(path, opts, request, snapshot, layers, seat):
     dest = None
     visibility = "local " + ("DM" if addr.startswith(("@", "dm:")) else addr)
     if public:
+        import aos
+        if aos.remote and aos.remote.context:
+            raise Failure("REJECTED", message="Queued mail cannot be public")
         if addr.startswith(("@", "dm:", "system:")):
             raise Failure("USAGE", message="Direct mail is local only")
         target = addr if remote else project["boards"].get(board, {}).get("public")
@@ -330,6 +346,9 @@ def prepare(path, opts, request, snapshot, layers, seat):
             bound=256,
         )
     expires = time.time() + layers["machine"]["open_days"] * 86400
+    import aos
+    if aos.remote and aos.remote.context:
+        title = f"{title} · {aos.remote.label()}"
     post = mail.Post(
         addr, title, kind, mentions, board, lane, visibility, expires, parent, edit
     )
@@ -376,8 +395,10 @@ def parse(path, words, *, roles=(), checkout=None, readings=None):
         arg("--brief", default="")
     elif path == "inbox resolve":
         arg("operation")
-    elif path in ("board release", "board complete"):
+    elif path in ("board release", "board complete", "board withdraw"):
         arg("assignment")
+        if path == "board withdraw":
+            arg("--reason", required=True)
     elif path in ("inbox", "inbox list", "inbox read"):
         arg("--seat")
         if path == "inbox read":
@@ -416,7 +437,7 @@ def parse(path, words, *, roles=(), checkout=None, readings=None):
         arg("--lane")
     opts = parser.parse_args(words)
     if path == "board assign":
-        protocol(opts.role, roles, checkout)
+        role_roots(opts.role, roles, checkout)
     if path == "seat start":
         if opts.delegated and opts.role in ("reviewer", "security-reviewer"):
             raise Failure(
@@ -450,6 +471,11 @@ def parse(path, words, *, roles=(), checkout=None, readings=None):
         return Arguments(event=("sync.resolved", opts.operation))
     if path == "board complete":
         return Arguments(event=("assignment.done", opts.assignment))
+    if path == "board withdraw":
+        reason = " ".join(opts.reason.split())
+        if not reason:
+            raise Failure("USAGE", message="Give a reason")
+        return Arguments(event=("assignment.withdrawn", opts.assignment, reason))
     if path == "board release":
         return Arguments(event=("assignment.released", opts.assignment))
     if path == "ack":
@@ -474,6 +500,9 @@ def handle(call, snapshot):
     if request.query == "protocol":
         role, roles, checkout, readings = request.params
         role = role or snapshot.role(call.seat)
+        import aos
+        if aos.remote and not aos.remote.call.get("role"):
+            return ResultPlan(result=role)
         if not role:
             raise Failure("USAGE", message="Specify a role for an unbound seat")
         text, _, facts = role_protocol(role, roles, checkout, readings)
@@ -542,6 +571,7 @@ class Commands:
                 path,
                 mode,
                 handle,
+                place="hub", files=("body_file",) if path in ("inbox send", "inbox reply", "inbox ask", "inbox edit") else (),
                 parse=partial(parse, path, roles=r.roles, checkout=r.checkout, readings=r.readings),
                 group=path == "inbox",
                 description=WAIT_HELP if mode == "wait" else None,
@@ -554,7 +584,7 @@ PLUGINS = (
         "seat",
         ["seat " + p for p in ("start", "protocol", "list", "takeover", "retire")],
     ),
-    Commands("board", ["board assign", "board release", "board complete"]),
+    Commands("board", ["board assign", "board release", "board complete", "board withdraw"]),
     Commands("ack", ["ack"]),
     Commands(
         "inbox",

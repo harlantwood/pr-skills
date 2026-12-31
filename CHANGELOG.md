@@ -3,6 +3,16 @@
 What each release changes, newest first. [MIGRATION.md](MIGRATION.md) lists what you must do. The release page of a tag
 is its section here.
 
+## v0.10.3701 — unreleased
+
+Airstack v0.10.31 to v0.10.37, on top of v0.10.3002. One skill file changed. Run `aos setup update`, then
+`aos setup skills update`, and commit the result. The sections of the Airstack releases below describe their changes.
+
+- **Review delta.** The Airstack version replaces the one from v0.10.3001. It finds the same lost changes and more.
+- **Several machines need Linux.** On macOS, `aos serve` and `aos link` refuse to enable, run or add a machine. All else works there.
+- **Going back.** The check for a release without support for other machines knows the version numbers of this fork.
+  It refuses v0.10.3001 and v0.10.3002, which are based on Airstack v0.10.30.
+
 ## v0.10.3002 — 2026-12-31
 
 No repository change is required. The skills did not change.
@@ -23,6 +33,88 @@ To move from Airstack's release, install this tag with `scripts/install.sh`. No 
 - **Lost changes in a merge resolution.** `aos read pr:review/delta.md` called a merge clean when its resolution showed no diff.
   Git leaves no markers in a conflicted binary file, or in a file that one side deleted. It keeps one side. A resolution that
   kept the same side dropped the other change without a trace. The check now lists every file that had a conflict.
+
+## v0.10.37 — 2026-12-30
+
+No repository change is required. The skills did not change. A hub without other machines needs no change and works as before.
+
+- **One fleet on several machines.** Agents on a second machine can use the boards, seats and mail of your main machine over
+  Tailscale. `aos serve` runs on the main machine and `aos link` on the other one. The main machine keeps the only database.
+  During an outage, messages wait in a queue on the second machine, and no seat loses its work.
+  See [Several machines](docs/multi-machine.md).
+- **T3 as a second carrier.** If AOS cannot reach the other machine for 30 seconds and the machines are linked in T3 Code, T3 carries
+  one copy of each new direct message. It never writes into a thread that waits for input.
+- **Going back.** With another machine allowed, or with the new service enabled, `aos setup update` refuses a release
+  before v0.10.37 and names the command to run first.
+
+## v0.10.36 — 2026-12-30
+
+No repository change is required. The skills did not change.
+
+- **GitHub polling costs much less CPU.** Each page of a PR or issue started its own process, and a full read of a PR has
+  at least four pages. A busy project started up to 11 processes each second. One process now reads the pages of a
+  source one after the other. (#552)
+- **AOS reads finished topics less often when they only have open mail.** An unanswered question kept a merged PR or a
+  closed issue on the one-minute schedule. AOS now reads such a topic every 15 minutes. A reply that somebody writes on
+  GitHub there can arrive that much later. Mail between seats is as fast as before. A follow, an open assignment or an
+  active directive puts the topic back on the normal schedule. `aos report` for the topic still asks for one read. (#552)
+
+## v0.10.35 — 2026-12-30
+
+No repository change is required. The skills did not change.
+
+- **An idle wait costs much less.** Each `aos inbox --wait` looked for due work in all feeds, threads and seats four times
+  each second, and read the history of finished topics each time. In a project with 1,500 retired seats that took more
+  than 10 % of a CPU for each wait. All waits of a project now share one look every five seconds, and one look reads less.
+  Mail arrives as fast as before. Other due work, such as a GitHub read, can start up to five seconds later. A wait that
+  already runs keeps the old cost until it restarts. (#546)
+
+## v0.10.34 — 2026-12-30
+
+No repository change is required. The skills did not change.
+
+- **The database log shrinks on a busy project.** AOS tried to shrink the log once every five minutes and gave up when any
+  other process read or wrote at that moment. With many active seats that was nearly always so, and the log grew without a
+  limit. AOS now tries up to six times, and each attempt waits up to half a second for the readers. Other writes can
+  continue between the attempts. (#547)
+- **`aos doctor` on a busy project.** Doctor needed a moment without writes. On a busy project it found none and returned
+  only `State changed during inspection`, which also hid the alert for a large log. After two attempts it now reads beside
+  the writers. (#547)
+
+## v0.10.33 — 2026-12-29
+
+No repository change is required. The skills did not change.
+
+- **The settings of each session.** Nothing recorded which settings a session ran with, so reports could mix sessions with
+  different settings. Each `aos seat start`, restart and takeover now writes a `seat.configured` event with a hash of the
+  effective settings and the names of the local overrides. A private file on this machine holds the settings behind each
+  hash. Instruction text becomes a digest. Accounts, repository names and paths are left out.
+  See [Settings of a session](docs/telemetry.md#settings-of-a-session). (#544)
+- **Export.** While `telemetry` is on, command rows hold the hash, so a change during a session shows. The export carries the
+  settings once for each hash. A start row in the command log says whether the memory context was `delivered`, `failed` or `disabled`. (#544)
+
+## v0.10.32 — 2026-12-29
+
+No repository change is required. The skills did not change.
+
+- **Withdraw an assignment.** No command ended an assignment that nobody will do. `aos board complete` recorded work that
+  nobody did, and without it a new seat could still claim the assignment. `aos board withdraw <id> --reason "<text>"` now
+  ends a pending assignment. Reports show `withdrawn` with the reason, and the assignment cannot be claimed or completed.
+  When a seat holds the assignment, the command returns `CONFLICT` and names the seat. (#542)
+
+## v0.10.31 — 2026-12-29
+
+One skill file changed. Run `aos setup update`, then `aos setup skills update`, and commit the result. The command line tool
+did not change.
+
+- **Changes lost in a merge.** The review delta (`aos read pr:review/delta.md`) called a merge clean when its resolution showed
+  no diff. For a conflict in a binary file, or in a file that one side deleted, Git keeps one side and leaves no markers. A
+  resolution that kept the same side dropped the other change, and the reviewer saw nothing. The delta now prints Git's
+  conflict report for each merge that had a conflict. (#540)
+- **Binary files after a rebase.** `git range-diff` shows a commit as unchanged when only the content of a binary file changed.
+  The delta now lists the binary files that differ from the reviewed head. (#540)
+- **Any folder, and zsh.** With Git's `diff.relative` setting, the delta left out changes outside the current folder. It now
+  runs from the top folder. It also failed in zsh. (#540)
 
 ## v0.10.30 — 2026-12-28
 

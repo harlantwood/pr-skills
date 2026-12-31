@@ -23,6 +23,8 @@ FENCE = re.compile(r"^( *)(```|~~~).*?^\1\2", re.S | re.M)
 FOLDERS = ("docs", "guides", "migrations", "skills", ".agents")
 # These pages describe commands of older versions.
 HISTORY = ("CHANGELOG.md", "MIGRATION.md", "migrations/")
+# A spec names commands before they exist.
+PLANNED = ("docs/specs/",)
 
 
 def pages():
@@ -61,10 +63,12 @@ class Docs(unittest.TestCase):
         for plugin in installed():
             registry.add(plugin)
         known = set(registry.commands) | setup_paths() | {
-            "git", "gh", "read", DOCTOR, "t3 status", "t3 mcp", "project restore", "setup steering"}
+            "git", "gh", "read", DOCTOR, "t3 status", "t3 mcp", "project restore", "setup steering",
+            "serve", "link", *(f"serve {x}" for x in ("enable", "disable", "status", "add", "remove")),
+            *(f"link {x}" for x in ("enable", "disable", "status", "drop"))}
         for page in pages():
             name = str(page.relative_to(ROOT))
-            if name.startswith((*HISTORY, "skills/")):
+            if name.startswith((*HISTORY, *PLANNED, "skills/")):
                 continue
             for tokens in commands(page.read_text()):
                 if tokens[1:2] == ["--help"] and any(path.startswith(tokens[0]) for path in known):

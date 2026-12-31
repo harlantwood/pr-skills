@@ -79,9 +79,11 @@ def coordination(db, address, grace=120, machine=None, leads=("director", "coord
         people.add(row["claimant"])
         latest = unowned.get(row["topic"]) if row["role"] == owner else None
         alert = latest is not None and row["id"] == latest
-        if (omitted is not None and row["status"] == "done" and row["alias"] and not alert
-                and (latest or (row["updated"] and 0 < row["updated"] < now - 4 * 3600))):
-            omitted["assignments"] = omitted.get("assignments", 0) + 1
+        done = row["status"] == "done" and row["alias"]
+        old = row["updated"] and 0 < row["updated"] < now - 4 * 3600
+        if omitted is not None and not alert and ((done and (latest or old)) or (row["status"] == "withdrawn" and old)):
+            key = "assignments" if done else "withdrawn"
+            omitted[key] = omitted.get(key, 0) + 1
             continue
         assignments.append(
             f"{row['id']} {row['topic']} · {row['role']} · {row['status']} {row['alias'] or ''} · {row['brief'] or ''}"
@@ -144,7 +146,8 @@ def coordination(db, address, grace=120, machine=None, leads=("director", "coord
         listener = waits.describe(row, grace, machine, show_thread=not draft, parking=parking)
         if not draft:
             listener += missing_link(db, row)
-        no_waiter = not parking and not row["retired"] and not waits.refresh_failed(row) and not waits.will_resume(row) and not (row["process"] and waits.live(row))
+        away = waits.away(row, machine)
+        no_waiter = not away and not parking and not row["retired"] and not waits.refresh_failed(row) and not waits.will_resume(row) and not (row["process"] and waits.live(row))
         if draft:
             age = now - row["last_seen"] if row["last_seen"] is not None else None
             seen = "unknown" if age is None else f"{int(age)}s ago"
@@ -152,10 +155,10 @@ def coordination(db, address, grace=120, machine=None, leads=("director", "coord
                 listener += " · " + ("open work, " if row["id"] in pending else "") + "no waiter"
             listener += views.control_summary(db, row["id"], board)
             seats.append(f"{row['alias']} · {row['role']} · {listener} · last seen {seen}"
-                         + (f" · STALE · inspect: aos report {row['alias']}" if not parking and not row["retired"] and (age is None or age > grace) else ""))
+                         + (f" · STALE · inspect: aos report {row['alias']}" if not away and not parking and not row["retired"] and (age is None or age > grace) else ""))
             continue
         gap = None
-        if row["role"] in leads and not row["retired"]:
+        if row["role"] in leads and not row["retired"] and not away:
             gap = waits.lead_gap(db, row["id"], row["execution"], leads, owner, diagnostic=True)
         if gap is not None:
             listener += f" · {gap} · needs attention"
@@ -233,8 +236,8 @@ def health(db, address, providers):
     feeds = [
         dict(r)
         for r in db.execute(f"""SELECT f.topic,f.observed,f.coverage,f.error,f.failures,s.due,s.complete,s.cursor,
-      json_extract(f.spec,'$.host') AS host,coalesce({polling.IDLE},0) AS idle FROM feeds f
-      JOIN sources s ON s.id=f.id ORDER BY f.topic""")
+      json_extract(f.spec,'$.host') AS host,coalesce({polling.IDLE},0) AS idle,
+      {polling.REST} AS rest FROM feeds f JOIN sources s ON s.id=f.id ORDER BY f.topic""")
         if r["topic"] in topics
     ]
     board = address[6:] if address.startswith("board:") else None

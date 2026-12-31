@@ -42,6 +42,12 @@ def over_budget(used, elapsed):
 
 # SQLite reuses a fully checkpointed log but never makes the file smaller.
 WAL_BYTES = 16 << 20
+# On a busy project another process is active at almost every moment. One attempt would nearly always fail.
+SHRINK_TRIES = 6
+SHRINK_PAUSE = 0.3
+# Writers wait during an attempt, so this stays far below WAIT_SECONDS.
+SHRINK_HOLD = 0.5
+SHRINK_FRAMES = 1000
 
 
 def database_identity(db, project):
@@ -143,7 +149,7 @@ class Store:
         self.invocation = None
         self.history, self.timing = history, timing
         self.routing = None
-        self.machine_id = None
+        self._machine_id = None
         self.wake_targets = set()
         self.told = {}
         self.wake_deadline = None
@@ -167,6 +173,16 @@ class Store:
             self.db.execute("PRAGMA " + setting)
         self.db.execute("PRAGMA busy_timeout=0")
 
+    @property
+    def machine_id(self):
+        return self._machine_id
+
+    @machine_id.setter
+    def machine_id(self, value):
+        from .claims import Here
+
+        self._machine_id = value and Here(value, self.root.parents[1], self.project)
+
     def close(self):
         self.db.close()
 
@@ -178,15 +194,28 @@ class Store:
         finally:
             self.db.rollback()
 
-    def checkpoint(self, limit=WAL_BYTES):
+    def checkpoint(self, limit=WAL_BYTES, tries=SHRINK_TRIES):
         """Move the log into the database without blocking writers, then shrink a large log.
 
-        A truncate holds the write lock, so it runs only when almost nothing is left to move.
+        A truncate holds the write lock while it waits for readers of older data. So it runs only when little is
+        left to move, waits for a short time only, and pauses between attempts to let writers in.
         """
-        busy, frames, done = self.db.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchone()
         wal = Path(str(self.path) + "-wal")
-        if not busy and frames == done and wal.exists() and wal.stat().st_size > limit:
-            busy, frames, done = self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+        for attempt in range(tries):
+            if attempt:
+                time.sleep(SHRINK_PAUSE)
+            busy, frames, done = self.db.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchone()
+            if not wal.exists() or wal.stat().st_size <= limit:
+                break
+            if busy or frames - done > SHRINK_FRAMES:
+                continue
+            self.db.execute(f"PRAGMA busy_timeout={int(SHRINK_HOLD * 1000)}")
+            try:
+                busy, frames, done = self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+            finally:
+                self.db.execute("PRAGMA busy_timeout=0")
+            if not busy:
+                break
         return dict(
             busy=busy,
             frames=frames,
@@ -287,6 +316,9 @@ class Store:
             tx = Tx(db, self.project, call, actor, operator)
             tx.routing = self.routing
             tx.machine_id = self.machine_id
+            if self.machine_id:
+                # A decision reads the machine records of this moment, not those of an earlier turn.
+                self.machine_id.until = 0
             result = handler(tx)
             tx.flush()
             db.set_progress_handler(None, 0)

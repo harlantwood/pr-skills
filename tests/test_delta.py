@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -35,12 +36,12 @@ class Delta(unittest.TestCase):
         self.git("commit", "-m", value)
         return self.git("rev-parse", "HEAD")
 
-    def delta(self, stale=False):
+    def delta(self, stale=False, shell="sh", folder="."):
         self.git("update-ref", "refs/pull/1/head", "topic")
         script = (SKILLS / REFERENCE).read_text().split("```sh")[1].split("```")[0]
         new = self.reviewed if stale else self.git("rev-parse", "topic")
-        result = subprocess.run(["sh", "-c", script + 'review_delta 1 "$1" "$2" main', "sh", self.reviewed, new],
-                                cwd=self.root, text=True, capture_output=True)
+        result = subprocess.run([shell, "-c", script + 'review_delta 1 "$1" "$2" main', "sh", self.reviewed, new],
+                                cwd=self.root / folder, text=True, capture_output=True)
         self.assertEqual(result.returncode, int(stale), result.stderr)
         return result.stdout
 
@@ -85,21 +86,21 @@ class Delta(unittest.TestCase):
         self.commit("resolved")
         self.assertIn("+resolved", self.delta())
 
-    def test_conflict_that_keeps_one_side_is_listed(self):
-        # Git leaves no markers in a binary file, or in a file that one side deleted. It keeps one side in its tree.
-        # A resolution that keeps the same side drops the other change and shows no diff.
-        def write(logo):
-            (self.root / "logo").write_bytes(b"\0" + logo)
-            self.git("add", "logo")
+    def binary(self, value):
+        (self.root / "logo").write_bytes(b"\0" + value)
+        self.git("add", "logo")
+
+    def test_conflict_that_keeps_one_side(self):
+        # Git keeps one side of a binary file, or of a file that one side deleted, and leaves no markers.
         self.git("checkout", "main")
-        write(b"old")
+        self.binary(b"old")
         self.commit("old", "gone")
         self.git("checkout", "topic")
         self.git("merge", "--no-edit", "main")
-        write(b"topic")
+        self.binary(b"topic")
         self.reviewed = self.commit("topic", "gone")
         self.git("checkout", "main")
-        write(b"main")
+        self.binary(b"main")
         self.git("rm", "gone")
         self.git("commit", "-m", "drop gone")
         self.git("checkout", "topic")
@@ -109,7 +110,59 @@ class Delta(unittest.TestCase):
         self.git("commit", "--no-edit")
         out = self.delta()
         self.assertNotIn("diff --git", out)
-        self.assertRegex(out, r"Conflicts in .*\ngone\nlogo\n")
+        self.assertIn("Conflicts in this merge:\ngone\nlogo\n", out)
+
+    def test_conflict_without_a_file(self):
+        self.git("checkout", "main")
+        for name in "abcd":
+            (self.root / "dir").mkdir(exist_ok=True)
+            self.commit("\n".join(name + str(n) for n in range(30)), f"dir/{name}")
+        self.git("checkout", "topic")
+        self.git("merge", "--no-edit", "main")
+        self.reviewed = self.commit("new", "dir/new")
+        self.git("checkout", "main")
+        for name, target in zip("abcd", "xxyy"):
+            (self.root / target).mkdir(exist_ok=True)
+            self.git("mv", f"dir/{name}", target)
+        self.git("commit", "-m", "split")
+        self.git("checkout", "topic")
+        self.git("merge", "main", code=1)
+        self.git("commit", "--no-edit")
+        out = self.delta()
+        self.assertNotIn("diff --git", out)
+        self.assertRegex(out, r"Conflicts in this merge:\n\nCONFLICT \(directory rename split\)")
+
+    def test_rewrite_lists_changed_binary_files(self):
+        self.binary(b"one")
+        self.git("commit", "-m", "logo")
+        self.reviewed = self.git("rev-parse", "HEAD")
+        self.binary(b"two")
+        self.git("commit", "--amend", "--no-edit")
+        self.assertRegex(self.delta(), r"Binary files that differ .*\n-\t-\tlogo\n")
+
+    def test_relative_diff_in_a_subdirectory(self):
+        (self.root / "sub").mkdir()
+        self.git("config", "diff.relative", "true")
+        self.binary(b"one")
+        self.git("commit", "-m", "logo")
+        self.reviewed = self.git("rev-parse", "HEAD")
+        self.advance()
+        self.git("merge", "--no-edit", "main")
+        (self.root / "file").write_text("manual\n")
+        self.git("commit", "-a", "--amend", "--no-edit")
+        self.assertIn("+manual", self.delta(folder="sub"))
+        self.git("reset", "--hard", self.reviewed)
+        self.binary(b"two")
+        self.git("commit", "--amend", "--no-edit")
+        self.assertIn("-\t-\tlogo", self.delta(folder="sub"))
+
+    @unittest.skipUnless(shutil.which("zsh"), "zsh is not installed")
+    def test_zsh(self):
+        for name in ("base", "next"):
+            self.advance(name)
+            self.git("merge", "--no-edit", "main")
+        self.assertEqual(self.delta(shell="zsh"), self.delta())
+        self.assertEqual(self.delta().count("Resolution in"), 2)
 
     def test_rewrite(self):
         self.advance()

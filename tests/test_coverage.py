@@ -26,6 +26,7 @@ CASES = {
     "board priority": ("board priority --invalid", 2),
     "board release": ("board release --invalid", 2),
     "board resume": ("board resume --invalid", 2),
+    "board withdraw": ("board withdraw --invalid", 2),
     "config": ("config", 0),
     "events log": ("events log", 0),
     "events read": ("events read", 0),
@@ -154,7 +155,7 @@ class Coverage(LoggingCase):
             with redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()):
                 self.assertEqual(main([flag]), 0)
             nouns = {p.split()[0] for p in installed_commands().parsers}
-            nouns.update({"git", "gh", "setup", "doctor", "read", *EARLY_COMMANDS})
+            nouns.update({"git", "gh", "setup", "doctor", "read", "serve", "link", *EARLY_COMMANDS})
             self.assertIn("Commands: project init, project restore, " + ", ".join(sorted(nouns)) + ".", out.getvalue())
         inbox = self.cli("inbox", "-h")["result"]
         self.assertIn("inbox --wait  Block until mail or news arrives.", inbox)

@@ -1,6 +1,6 @@
 """Apply bounded proposals. Only core operations can mutate state."""
 
-from . import sync, router, mail, seats, views, waits, board, actions
+from . import sync, router, mail, seats, views, waits, board, actions, claims
 lazy from . import topics
 from .store import Failure
 
@@ -24,13 +24,24 @@ def resume(tx, actor, role, assignment, parent, protocol, board_id, lane):
     return page
 
 
+def untold(tx, actor, where, value):
+    """A seat on an unreachable machine does not learn that it lost its work."""
+    if not value or not claims.serving(tx.machine_id):
+        return ""
+    row = tx.db.execute(f"SELECT id,alias,instance FROM presence WHERE {where}", (value,)).fetchone()
+    away = row and row["id"] != actor and claims.away(row, tx.machine_id, sample=False)
+    return f" · {away.name} · {away} · {row['alias']} may still work and has not been told" if away else ""
+
+
 def assignment(tx, actor, *args):
-    return f"local · {seats.assign(tx, *args)} pending"
+    note = untold(tx, actor, "alias=?", args[-1])
+    return f"local · {seats.assign(tx, *args)} pending{note}"
 
 
 def release(tx, actor, key):
+    note = untold(tx, actor, "id=(SELECT claimant FROM assignments WHERE id=?)", key)
     seats.release(tx, key)
-    return f"local · {key} pending"
+    return f"local · {key} pending{note}"
 
 
 def complete(tx, actor, key):
@@ -38,9 +49,15 @@ def complete(tx, actor, key):
     return f"local · {key} done"
 
 
+def withdraw(tx, actor, key, reason):
+    seats.withdraw(tx, key, reason)
+    return f"local · {key} withdrawn"
+
+
 def retire(tx, actor, alias):
+    note = untold(tx, actor, "alias=?", alias)
     seats.retire(tx, alias)
-    return "local · retired · another session can inspect outstanding work with --seat"
+    return "local · retired · another session can inspect outstanding work with --seat" + note
 
 
 def claim_work(tx, actor, topic, board_id, lane, role):
@@ -100,6 +117,7 @@ APPLY = {
     "assignment.done": (complete, 1),
     "assignment.created": (assignment, 6),
     "assignment.released": (release, 1),
+    "assignment.withdrawn": (withdraw, 2),
     "mail.posted": (
         lambda tx, actor, post, publication: mail.publish(
             tx, post, publication.subject, publication.files
