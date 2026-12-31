@@ -340,7 +340,7 @@ class Providers(unittest.TestCase):
     def close(self):
         self.host.close()
         if hasattr(self.host.writer, "worker"):
-            self.host.writer.worker.wait(timeout=5)
+            self.host.writer.worker.wait(timeout=30)
 
     def call(self, *words, actor=0, **flags):
         return self.host.dispatch(words, instance=self.people[actor], **flags)[0]

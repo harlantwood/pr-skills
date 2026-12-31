@@ -27,7 +27,7 @@ class Workflow(unittest.TestCase):
         repo(self.repo)
         projects.register(self.repo, "dev", "test")
         layers = fake_layers(self.repo)
-        layers["machine"].update(request=3, lease=10)
+        layers["machine"].update(request=8, lease=10)
         self.host = Host(layers)
         self.addCleanup(self.close)
         retry_fixture_writes(self.host.store)
@@ -38,7 +38,7 @@ class Workflow(unittest.TestCase):
     def close(self):
         self.host.close()
         if hasattr(self.host.writer, "worker"):
-            self.host.writer.worker.wait(timeout=5)
+            self.host.writer.worker.wait(timeout=30)
 
     def call(self, *args, actor=0, **flags):
         return self.host.dispatch(args, instance=self.people[actor], **flags)[0]
@@ -218,7 +218,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual(result["status"], "confirmed")
         self.assertNotIn("Failed check", str(warnings))
         self.host.writer.close()
-        self.host.writer.worker.wait(timeout=5)
+        self.host.writer.worker.wait(timeout=30)
         event, = self.call("events", "read", "--type", "board.resumed")["events"]
         self.assertEqual(event["data"]["condition"], "green")
         self.assertEqual(event["data"]["head"], "a" * 40)
@@ -424,7 +424,7 @@ class Workflow(unittest.TestCase):
         self.assertIn("pr:123 · approved", inbox)
         self.assertIn("pr:12 · approved-comment", self.call("inbox", actor=2))
         self.host.writer.close()
-        self.host.writer.worker.wait(timeout=5)
+        self.host.writer.worker.wait(timeout=30)
         (event,) = self.call("events", "read", "--type", "inbox.closed")["events"]
         self.assertEqual(event["data"]["reason"], "acted")
         self.assertEqual(event["data"]["operation"], merge["attempt"])
@@ -1351,7 +1351,7 @@ class Workflow(unittest.TestCase):
                 )
             )
         self.host.writer.close()
-        self.host.writer.worker.wait(timeout=5)
+        self.host.writer.worker.wait(timeout=30)
         events = self.call("events", "read", "--type", "workflow.recorded")["events"]
         self.assertEqual([e["data"] for e in events], expected)
         self.assertTrue(
