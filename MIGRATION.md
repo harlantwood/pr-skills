@@ -3,6 +3,11 @@
 What each release asks you to do, newest first. Start with the [upgrade index](migrations/README.md).
 The 0.8 updater prints these sections. Sections for older releases describe older tools.
 
+## v0.10.3701
+
+- manual: update the command line tool with `aos setup update` on each machine. Then run `aos setup skills update` in the
+  repository and commit the changed `pr-protocol` skill.
+
 ## v0.10.3002
 
 - manual: no repository change is required. Update the command line tool with `aos setup update` on each machine.
@@ -10,6 +15,36 @@ The 0.8 updater prints these sections. Sections for older releases describe olde
 ## v0.10.3001
 
 - manual: from Airstack's v0.10.30, install this tag with `scripts/install.sh`. Later updates come from this fork.
+
+## v0.10.37
+
+- manual: no repository change is required. Update the command line tool with `aos setup update` on each machine.
+  To go back to an older release after `aos serve enable`, run `aos serve disable` first.
+
+## v0.10.36
+
+- manual: no repository change is required. Update the command line tool with `aos setup update` on each machine.
+
+## v0.10.35
+
+- manual: no repository change is required. Update the command line tool with `aos setup update` on each machine.
+
+## v0.10.34
+
+- manual: no repository change is required. Update the command line tool with `aos setup update` on each machine.
+
+## v0.10.33
+
+- manual: no repository change is required. Update the command line tool with `aos setup update` on each machine.
+
+## v0.10.32
+
+- manual: no repository change is required. Update the command line tool with `aos setup update` on each machine.
+
+## v0.10.31
+
+- manual: update the command line tool with `aos setup update` on each machine. Then run `aos setup skills update` in the
+  repository and commit the changed `pr-protocol` skill.
 
 ## v0.10.30
 

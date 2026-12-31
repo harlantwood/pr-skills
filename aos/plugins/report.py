@@ -80,16 +80,18 @@ def work(snapshot, req, providers):
     assignments, obligations, seats = snapshot.coordination(
         req.address, req.grace, req.leads, omitted if req.compact else None)
     lines = ["Lanes · " + ", ".join(req.lanes)] if req.lanes else []
-    for name, rows, key, label in (
+    if req.address.startswith("board:"):
+        lines.extend(snapshot.unreachable(req.address[6:]))
+    for name, rows, groups in (
         ("Assignments and claims by topic" if req.compact else "Assignments and claims",
-         assignments, "assignments", "completed assignment scope"),
-        ("Open obligations and questions", obligations, "", ""),
-        ("Seats and waits", seats, "seats", "retired seat"),
+         assignments, (("assignments", "completed assignment scope"), ("withdrawn", "withdrawn assignment scope"))),
+        ("Open obligations and questions", obligations, ()),
+        ("Seats and waits", seats, (("seats", "retired seat"),)),
     ):
-        hidden = omitted.get(key, 0)
-        lines.append(name + " · " + str(len(rows) + hidden))
+        counts = [(omitted[key], label) for key, label in groups if key in omitted]
+        lines.append(name + " · " + str(len(rows) + sum(hidden for hidden, _ in counts)))
         lines.extend(rows)
-        if hidden:
+        for hidden, label in counts:
             lines.append(reports.CompactCount(f"{hidden} {label}{'s' if hidden != 1 else ''} · aos report {req.address} --verbose"))
     return lines
 
@@ -132,7 +134,7 @@ def health(snapshot, req, providers):
                 and age is not None and age >= 0 and (f["idle"] or age <= req.freshness)):
             healthy += 1
             continue
-        due = f["observed"] + polling.IDLE_SECONDS if f["idle"] else f["due"]
+        due = max(f["due"], f["observed"] + f["rest"]) if f["idle"] else f["due"]
         lines.append(
             f"{f['topic']} · coverage {f['coverage']} · last complete {f['complete'] or 'none'} · next poll {max(0, int(due - now))}s"
             + (f" · age {age:.0f}s" if age is not None else "")
@@ -194,9 +196,11 @@ class Reports:
             return ResultPlan(result=(lines, high, req.budget, req.compact))
 
         registry.command("report", "read", handle, group=True,
+                         place="hub", files=(),
                          parse=lambda words: parse(words, registry.default_board), render=render)
         from . import memory
         registry.command("report session", "read", memory.run,
+                         place="hub", files=(),
                          parse=lambda words: memory.parse("report session", words))
         registry.local["report session"] = memory.run
         for kind in HINTS:

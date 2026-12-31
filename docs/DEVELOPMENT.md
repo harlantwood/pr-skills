@@ -106,7 +106,8 @@ writes to GitHub.
 ## Follow Airstack
 
 Merge an Airstack release tag, never its `main`, and take its side by default. Then check what this fork keeps:
-`skills/pr-protocol/rigor.md` and each `pr:rigor.md` citation, the temp-root guard and `REPO` in `aos/host/installation.py`.
+`skills/pr-protocol/rigor.md` and each `pr:rigor.md` citation, the temp-root guard, macOS support, and `REPO` and `number` in
+`aos/host/installation.py`. New Airstack code can read `/proc` or use other Linux calls, so run the full suite on a Mac.
 
 ```sh
 git fetch --tags https://github.com/airstack/pr-skills.git
