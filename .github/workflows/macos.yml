@@ -1,0 +1,39 @@
+name: macos
+# The full suite on a Mac, each week and on request. Not a pull request check: GitHub often has no Mac runner free
+# and cancels the job after 15 minutes, which marks a good change red. Before a release, run it or test on a Mac.
+#   gh workflow run macos.yml --ref <branch>
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # Every step runs, so that one run shows all that fails.
+  # An Intel Mac, because no Apple silicon runner took the job in three tries.
+  macos:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e
+      - name: Install Python 3.15
+        run: |
+          uv python install 3.15
+          dirname "$(uv python find 3.15)" >> "$GITHUB_PATH"
+          git config --global user.name ci
+          git config --global user.email ci@example.invalid
+      - name: macOS sources
+        run: scripts/test.sh tests.test_darwin
+      - name: Rehearse install, upgrade and rollback
+        if: ${{ !cancelled() }}
+        run: scripts/rehearse.sh
+      - name: Full suite
+        if: ${{ !cancelled() }}
+        run: scripts/test.sh

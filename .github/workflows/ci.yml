@@ -2,6 +2,7 @@ name: ci
 # Every pull request and every push to main runs the offline suite.
 # A change to documentation alone runs only the documentation tests. The required check is "tests" in both cases.
 # This workflow never creates a tag or a release. See release.yml.
+# The macOS suite is in macos.yml.
 on:
   pull_request:
   push:
@@ -45,29 +46,4 @@ jobs:
         run: scripts/test.sh tests.test_docs tests.test_ci_evidence
       - name: Full suite
         if: steps.scope.outputs.docs_only != 'true'
-        run: scripts/test.sh
-  # Every step runs, so that one run shows all that fails. The branch rules require only "tests", because GitHub
-  # sometimes has no Mac runner free. An Intel Mac, because no Apple silicon runner took the job in three tries.
-  macos:
-    runs-on: macos-15-intel
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e
-      - name: Install Python 3.15
-        run: |
-          uv python install 3.15
-          dirname "$(uv python find 3.15)" >> "$GITHUB_PATH"
-          git config --global user.name ci
-          git config --global user.email ci@example.invalid
-      - name: macOS sources
-        run: scripts/test.sh tests.test_darwin
-      - name: Rehearse install, upgrade and rollback
-        if: ${{ !cancelled() }}
-        run: scripts/rehearse.sh
-      - name: Full suite
-        if: ${{ !cancelled() }}
         run: scripts/test.sh
